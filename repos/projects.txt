@@ -41,6 +41,7 @@ dnsmichi/ci-cd-playground
 dnsmichi/dnsmichi
 
 # People ops
+gitlab-com/people-group/people-operations/employment-templates
 gitlab-com/people-group/peopleops-eng/connectors-gem
 gitlab-com/people-group/peopleops-eng/employment-automation
 gitlab-com/team-member-epics/access-requests
