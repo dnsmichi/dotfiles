@@ -17,3 +17,11 @@
 ## Working across projects
 
 - For linting, formatting, and tests, use the commands the project documents. When the project defines containers for them, such as services in `compose.yml` or a Makefile target that runs them, prefer those over installing tools on the host, so versions match CI. Do not start other containers or mount paths outside the project.
+
+## Merge requests
+
+- Create new branches from the freshly fetched remote default branch, such as `origin/main`, not from a local branch that may be stale.
+- After pushing to a merge request, wait for its latest pipeline and for GitLab Duo Code Review without asking first. Watch in the background instead of polling in the foreground, and give up after about 20 minutes.
+- Report whether CI passed or failed, with failing jobs and their errors, and summarize unresolved review threads with their links.
+- Fix small, low-risk findings in the same merge request, and ask when a finding needs a decision or broader changes. Reply to each thread with the commit that fixes it, and resolve the thread only after verifying the fix is pushed.
+- After pushing fixes, wait for the new pipeline again before reporting the merge request as ready.
