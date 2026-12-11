@@ -71,6 +71,7 @@ brew "openssl"
 brew "p7zip"
 brew "xz"
 brew "hugo"
+brew "copier"
 
 # Languages
 # Use mise where possible

@@ -481,6 +481,20 @@ Tools and setup for contributing to GitLab itself.
 They build on [mise](#install-mise) and the [`gitlab-org/gitlab` clone](#gitlab-cli-and-repositories)
 from the Setup steps.
 
+### Caproni for GitLab Development
+
+Follow the [Getting started guide](https://gitlab-org.gitlab.io/caproni/getting-started/).
+
+Install `copier` and Rosetta for edit mode.
+
+```shell
+softwareupdate --install-rosetta --agree-to-license
+```
+
+Then continue the [Caproni for GitLab guide](https://gitlab-org.gitlab.io/caproni/gitlab/).
+
+
+
 ### GitLab Development Kit (GDK)
 
 Follow the [one-line installation](https://gitlab.com/gitlab-org/gitlab-development-kit/-/tree/main/doc?ref_type=heads#one-line-installation) and use [mise](https://gitlab.com/gitlab-org/gitlab-development-kit/-/blob/main/doc/howto/mise.md).
