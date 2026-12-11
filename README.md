@@ -887,6 +887,32 @@ sudo killall coreaudiod
 Then rejoin the Zoom meeting, and check that the microphone is still selected
 next to the **Mute** button.
 
+### Notifications only show in Notification Center
+
+Chrome notifications, for example from Google Calendar, fire but no banner appears.
+They pile up in Notification Center, and are only visible after clicking the date
+in the menu bar. Slack and other apps behave the same way.
+
+**Cause:** DisplayLink Manager drives the Elgato Prompter. While it is active, macOS
+treats the Mac as mirroring or sharing its display, and suppresses banners. The
+DisplayLink Manager icon in the menu bar looks like a screen sharing indicator.
+
+**Fix:** Allow notifications while mirroring:
+
+`System Settings > Notifications > Show Notifications > when mirroring or sharing the display > Allow Notifications`
+
+The setting is global and applies to all apps. If banners are still missing,
+check these as well:
+
+- The Chrome alert style in `System Settings > Notifications > Google Chrome` is Banners or Alerts, not None.
+- No Focus mode is active in Control Center.
+- The Google Calendar event uses the **Notification** type, not **Email**.
+
+**Caveat:** With this setting enabled, notification previews appear on every
+mirrored or shared display, including the Prompter, a projector, or a screen share.
+Before talks and recordings that mirror the screen, turn on a Focus mode. To still
+get Calendar reminders, add Chrome under `System Settings > Focus > Allowed Apps`.
+
 ### DNS troubleshooting
 
 If DNS causes problems on macOS:
