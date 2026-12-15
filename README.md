@@ -575,7 +575,7 @@ for example:
 
 ```shell
 glab api "projects/gitlab-org%2Fgitlab-services%2Fdesign.gitlab.com/repository/files/packages%2Fgitlab-svgs%2Fsprite_icons%2Ftanuki-ai.svg/raw?ref=main" \
-  > .config/herdr-app/my-icons/gitlab-tanuki-ai.svg
+  > .config/herdr-app/my-icons/gitlab-duo.svg
 ```
 
 Pajamas icons are one-colour glyphs, so use `"tint": true` with a `tile` in
