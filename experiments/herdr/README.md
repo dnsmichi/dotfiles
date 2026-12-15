@@ -11,11 +11,18 @@ by Jessie Young, unchanged apart from a header with the source and credit. As a 
 that still has its default number to `Review <iid>` or `MR <iid>` when the prompt
 references a GitLab merge request.
 
+The script targets the Herdr TUI: it calls the `herdr` CLI and reads
+`HERDR_PANE_ID`. [herdr-app-tab-mr-name.sh](herdr-app-tab-mr-name.sh) ports it
+to the Herdr desktop app. It keeps the merge request detection, finds the tab
+that holds `HC_TERMINAL_ID` in `herdr-app ls`, and renames it with
+`herdr-app do tab.rename --id <tab> --name <name>` when the tab still has its
+position number as its name.
+
 Open points before using it:
 
-1. The script targets the Herdr TUI: it calls the `herdr` CLI and reads
-   `HERDR_PANE_ID`. The Herdr app provides `herdr-app do tab.rename` and `hc`
-   instead, so the script exits without renaming anything there.
+1. Test the port as a `UserPromptSubmit` hook in Claude Code inside Herdr. A
+   manual run with `echo '{"prompt":"please review !123"}' | ./herdr-app-tab-mr-name.sh`
+   renamed the tab to `Review 123`.
 1. Session titles should also describe issues and work items, including
    confidential ones. Tab titles stay local, but they show up in screen shares
    and screenshots, so confidential items need a title that does not reveal
