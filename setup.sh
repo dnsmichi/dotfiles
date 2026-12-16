@@ -194,6 +194,7 @@ main() {
     .config/herdr-app/themes/gruvbox-dark-hard.json
     .config/herdr-app/themes/gruvbox-light-hard.json
     .local/bin/my-herdr-resume
+    .local/bin/my-herdr-review-split
     .local/bin/my-herdr-tab-mr-name
     .config/mise/config.toml
     .config/nvim

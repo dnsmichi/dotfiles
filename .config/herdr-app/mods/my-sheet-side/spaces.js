@@ -8,7 +8,7 @@
 
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { spaces, machines, panes, run, openOverlay, exec, hc, shared, setShared, watchFolder, window, checking, layoutOptions } from "herdr";
+import { spaces, machines, panes, run, openOverlay, exec, hc, shared, setShared, watchFolder, window, checking, layoutOptions, appHome } from "herdr";
 
 // Where a space is now: its first terminal's live folder, else where it was made.
 // `ps`: panes(), read once by the caller (each read copies every pane).
@@ -116,6 +116,12 @@ export function groupOf(path) {
   return path.slice(at + GROUP_ROOT.length).split("/")[0] || OTHER;
 }
 const byGroup = (a, b) => (a === OTHER) - (b === OTHER) || a.localeCompare(b);
+
+// Debug log: ~/.config/herdr-app/my-sheet-side.log, one line each time the groups change.
+// Follow it with `tail -f ~/.config/herdr-app/my-sheet-side.log`. Mods cannot append to files.
+const log = (msg) => exec("/bin/sh", ["-c", 'printf "%s\\n" "$1" >> "$2"', "sh",
+  `${new Date().toISOString()} ${msg}`, `${appHome()}/my-sheet-side.log`]).catch(() => {});
+let lastGroups = "";
 
 export class SpaceList {
   constructor(cx, persist) {
@@ -407,6 +413,13 @@ export class SpaceList {
       else blocks.push([r]);
     }
     out.splice(0, out.length, ...blocks.sort((a, b) => byGroup(a[0].group, b[0].group)).flat());
+    const named = new Map();
+    for (const r of out) named.set(r.group, [...(named.get(r.group) ?? []), r.w.name ?? r.w.id]);
+    const groups = [...named].map(([g, names]) => `${g}: ${names.join(", ")}`).join(" | ");
+    if (groups !== lastGroups && !checking()) {
+      lastGroups = groups;
+      log(`groups ${groups}`);
+    }
     // Simulate the batch so later indexes include earlier moves. An attempted
     // write can lose a sync conflict: allow the echo to settle before retrying.
     const order = sp.map(w => w.id);

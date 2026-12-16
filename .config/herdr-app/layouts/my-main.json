@@ -56,19 +56,6 @@
                 }
               }
             }
-          },
-          "panel": {
-            "background": "background",
-            "corners": {
-              "radii": [
-                11,
-                11,
-                11,
-                11
-              ],
-              "outside": "chrome"
-            },
-            "padding": 0
           }
         },
         "8": {
@@ -98,19 +85,6 @@
                 }
               }
             }
-          },
-          "panel": {
-            "background": "background",
-            "corners": {
-              "radii": [
-                11,
-                11,
-                11,
-                11
-              ],
-              "outside": "chrome"
-            },
-            "padding": 0
           }
         },
         "12": {
@@ -140,19 +114,6 @@
                 }
               }
             }
-          },
-          "panel": {
-            "background": "background",
-            "corners": {
-              "radii": [
-                11,
-                11,
-                11,
-                11
-              ],
-              "outside": "chrome"
-            },
-            "padding": 0
           }
         }
       }
@@ -227,8 +188,8 @@
           "window_drag": true
         },
         {
-          "id": "sidebar-lists",
-          "type": "column",
+          "id": "sidebar-view",
+          "type": "stack",
           "children": [
             {
               "id": "spaces",
@@ -238,32 +199,53 @@
                 "props": {
                   "part": "spaces"
                 }
-              },
-              "size": {
-                "weight": 1
-              },
-              "min": 90
+              }
             },
             {
-              "id": "agents",
+              "id": "files",
               "type": "block",
               "content": {
-                "mod": "my-sheet-side",
+                "mod": "file-explorer",
                 "props": {
-                  "part": "agents"
+                  "bare": true
                 }
-              },
-              "size": {
-                "weight": 1
-              },
-              "min": 90
+              }
+            },
+            {
+              "id": "git",
+              "type": "block",
+              "content": {
+                "mod": "git-panel",
+                "props": {
+                  "bare": true
+                }
+              }
             }
           ],
-          "divider": {
-            "width": 1,
-            "color": "border",
-            "hover": "accent",
-            "active": "accent"
+          "active": "spaces",
+          "header": {
+            "content": {
+              "mod": "my-stack-tabs",
+              "props": {
+                "stack": "sidebar-view",
+                "tabs": [
+                  {
+                    "id": "spaces",
+                    "label": "Spaces"
+                  },
+                  {
+                    "id": "files",
+                    "label": "Files"
+                  },
+                  {
+                    "id": "git",
+                    "label": "Git"
+                  }
+                ],
+                "workspacePanels": []
+              }
+            },
+            "height": 32
           }
         },
         {
@@ -348,49 +330,6 @@
                     }
                   },
                   "background": "border"
-                },
-                {
-                  "id": "panel",
-                  "type": "column",
-                  "children": [
-                    {
-                      "id": "panel-body",
-                      "type": "stack",
-                      "children": [
-                        {
-                          "id": "files",
-                          "type": "block",
-                          "content": {
-                            "mod": "files",
-                            "props": {
-                              "bare": true
-                            }
-                          }
-                        },
-                        {
-                          "id": "changes",
-                          "type": "block",
-                          "content": {
-                            "mod": "changes",
-                            "props": {
-                              "bare": true
-                            }
-                          }
-                        }
-                      ],
-                      "active": "files"
-                    }
-                  ],
-                  "size": {
-                    "px": 368
-                  },
-                  "min": 280,
-                  "max": 900,
-                  "hidden": true,
-                  "padding": [
-                    1,
-                    0
-                  ]
                 }
               ],
               "background": "background",
@@ -417,6 +356,9 @@
               }
             }
           ],
+          "size": {
+            "weight": 3
+          },
           "resizable": false
         },
         {
@@ -426,6 +368,16 @@
           "size": {
             "px": 8
           }
+        },
+        {
+          "id": "auto-changes",
+          "type": "block",
+          "size": {
+            "px": 0
+          },
+          "content": {
+            "mod": "auto-changes"
+          }
         }
       ],
       "resizable": false
@@ -433,6 +385,57 @@
     {
       "id": "right",
       "type": "column",
+      "children": [
+        {
+          "id": "agents",
+          "type": "block",
+          "content": {
+            "mod": "my-sheet-side",
+            "props": {
+              "part": "agents"
+            }
+          },
+          "size": {
+            "weight": 1
+          },
+          "min": 90
+        },
+        {
+          "id": "dap-sessions",
+          "type": "block",
+          "content": {
+            "mod": "dap-sessions"
+          },
+          "size": {
+            "weight": 1
+          },
+          "min": 90
+        }
+      ],
+      "size": {
+        "px": 320
+      },
+      "min": 280,
+      "max": 900,
+      "divider": {
+        "width": 1,
+        "color": "border",
+        "hover": "accent",
+        "active": "accent"
+      }
+    },
+    {
+      "id": "inbox-column",
+      "type": "column",
+      "children": [
+        {
+          "id": "inbox",
+          "type": "block",
+          "content": {
+            "mod": "gitlab-inbox"
+          }
+        }
+      ],
       "size": {
         "px": 380
       },
@@ -441,45 +444,7 @@
       "divider": {
         "width": 1,
         "color": "border"
-      },
-      "children": [
-        {
-          "id": "inbox",
-          "type": "block",
-          "size": {
-            "weight": 2
-          },
-          "content": {
-            "mod": "gitlab-inbox"
-          }
-        },
-        {
-          "id": "right-changes",
-          "type": "block",
-          "size": {
-            "weight": 1
-          },
-          "content": {
-            "mod": "changes",
-            "props": {
-              "bare": true
-            }
-          }
-        },
-        {
-          "id": "right-files",
-          "type": "block",
-          "size": {
-            "weight": 1
-          },
-          "content": {
-            "mod": "files",
-            "props": {
-              "bare": true
-            }
-          }
-        }
-      ]
+      }
     }
   ],
   "background": "chrome",
@@ -492,5 +457,8 @@
     12,
     16
   ],
-  "preview": "mods/sheet-tabs/preview.svg"
+  "preview": "mods/sheet-tabs/preview.svg",
+  "link_handlers": [
+    "gitlab-preview"
+  ]
 }

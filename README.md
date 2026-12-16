@@ -592,8 +592,14 @@ them, like the icons, until it is tested whether Herdr loads them through symlin
    and the changed files say what changed.
 1. `gitlab-inbox`: merge requests, issues, and to-do items from `glab api` in tabs,
    with actions to open an item or start an agent on it.
-1. `my-main.json`: a clone of the `main` layout with `my-sheet-side`, and a right
-   column with the GitLab inbox, changes, and files.
+1. `dap-sessions`: the GitLab Duo sessions panel. It lists Agent Platform sessions from `glab api graphql`, with
+   their status, a count of sessions waiting for input, and a link to each session.
+   Session goals stay hidden until you toggle them, because they show work content.
+1. `my-stack-tabs`: labeled tabs for a layout stack, because Herdr's built-in strip
+   shows numbers.
+1. `my-main.json`: a clone of the `main` layout with spaces and files as tabs on the
+   left, agents and agent sessions on the right, and a bottom panel with tabs for the
+   GitLab inbox and changes.
 
 Edit a mod in the repository, rerun `setup.sh`, and run `herdr-app check <mod folder>`.
 Herdr writes `gpui-kit.d.ts` and `jsconfig.json` into each mod folder; they stay untracked.
@@ -699,6 +705,7 @@ for Claude Code, Codex, and GitLab Duo.
 | Skill | Purpose |
 |-------|---------|
 | [correctness-guard](skills/correctness-guard/SKILL.md) | Fact-first, uncertainty-aware answers for evidence-sensitive tasks |
+| [herdr-mods](skills/herdr-mods/SKILL.md) | Create, debug, and maintain the Herdr mods and layouts tracked in this repository |
 | [screenshot-redaction](skills/screenshot-redaction/SKILL.md) | Cover personal data in screenshots with solid ImageMagick boxes before sharing |
 | [tone-of-voice](skills/tone-of-voice/SKILL.md) | Michael's writing voice for posts, talks, and documentation |
 | [worktree-cleanup](skills/worktree-cleanup/SKILL.md) | Remove worktrees whose merge requests are merged or closed, and list the ones to keep |

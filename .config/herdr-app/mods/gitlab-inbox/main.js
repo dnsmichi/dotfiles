@@ -1,8 +1,39 @@
-import { View, div } from "gpui-kit";
+import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { exec, run, theme, checking, home } from "herdr";
+import { exec, hc, theme, checking, home, openOverlay } from "herdr";
 
 const REFRESH_MS = 120000;
+// Pending to-do items that are not snoozed, like the To Do tab in GitLab.
+const TODO_QUERY = `{ currentUser { todos(state: pending, isSnoozed: false, first: 100) { nodes {
+  id action body targetUrl project { fullPath } group { fullPath }
+  targetEntity { ... on MergeRequest { title } ... on Issue { title } ... on WorkItem { title } ... on Epic { title } } } } } }`;
+const DONE_MUTATION = `mutation($id: TodoID!) { todoMarkDone(input: { id: $id }) { errors } }`;
+const SNOOZE_MUTATION = `mutation($id: TodoID!, $until: Time!) { todoSnooze(input: { id: $id, snoozeUntil: $until }) { errors } }`;
+
+// The snooze options of the GitLab UI: one hour, later today (4 hours), and tomorrow at 8:00 local time.
+const SNOOZE_OPTIONS = [
+  ["1 hour", "For one hour", () => new Date(Date.now() + 3600e3)],
+  ["Later", "Until later today (4 hours)", () => new Date(Date.now() + 4 * 3600e3)],
+  ["Tomorrow", "Until tomorrow at 8:00", () => {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    d.setHours(8, 0, 0, 0);
+    return d;
+  }],
+];
+const MR_QUERY = `{ currentUser { authoredMergeRequests(state: opened, first: 100, sort: UPDATED_DESC) {
+  count nodes { id iid title webUrl detailedMergeStatus conflicts project { fullPath } headPipeline { status path stages { nodes { name detailedStatus { icon } } } } } } } }`;
+
+// Pajamas status icons (icons/, from design.gitlab.com) in GitLab's status colors.
+const COLOR = {
+  success: "#108548", failed: "#dd2b0e", running: "#1f75cb",
+  pending: "#c17d10", warning: "#c17d10", preparing: "#737278",
+};
+const ICONS = new Set(["success", "failed", "running", "pending", "canceled", "skipped", "manual", "created", "warning", "preparing", "scheduled"]);
+const statusIcon = (name) => {
+  const key = (name ?? "").replace(/^status_/, "");
+  return ICONS.has(key) ? key : "pending";
+};
 
 export default class GitLabInbox extends View {
   init(_props, cx) {
@@ -12,13 +43,14 @@ export default class GitLabInbox extends View {
     this.tab = localStorage.getItem("gitlab-inbox.tab") ?? "mrs";
     this.error = null;
     this.loading = false;
+    this.snoozing = null; // id of the to-do item whose snooze options are open
     if (checking()) return;
     cx.timer.every(REFRESH_MS, (cx) => this.refresh(cx));
     this.refresh(cx);
   }
 
-  async glab(path) {
-    const args = ["api", path];
+  async glab(path, extra = []) {
+    const args = ["api", path, ...extra];
     let r;
     try {
       r = await exec("glab", args);
@@ -29,15 +61,22 @@ export default class GitLabInbox extends View {
     return JSON.parse(r.stdout);
   }
 
+  async graphql(query, variables = {}) {
+    const vars = Object.entries(variables).flatMap(([k, v]) => ["-f", `${k}=${v}`]);
+    const json = await this.glab("graphql", ["-f", `query=${query}`, ...vars]);
+    if (json.errors) throw new Error(json.errors[0].message);
+    return json.data;
+  }
+
   refresh(cx) {
     this.loading = true;
     cx.notify();
     cx.spawn(async (cx) => {
       try {
         const [todos, mrs, issues] = await Promise.all([
-          this.glab("todos?per_page=20"),
-          this.glab("merge_requests?scope=created_by_me&state=opened&per_page=20"),
-          this.glab("issues?scope=assigned_to_me&state=opened&per_page=20"),
+          this.graphql(TODO_QUERY),
+          this.graphql(MR_QUERY),
+          this.glab("issues?scope=assigned_to_me&state=opened&per_page=100"),
         ]);
         this.issues = issues.map((i) => ({
           id: `issue-${i.id}`,
@@ -45,19 +84,27 @@ export default class GitLabInbox extends View {
           detail: `${i.references?.full ?? ""}${i.milestone ? ` · ${i.milestone.title}` : ""}`,
           url: i.web_url,
         }));
-        this.todos = todos.map((t) => ({
-          id: `todo-${t.id}`,
-          title: t.target?.title ?? t.body,
-          detail: `${t.project?.path_with_namespace ?? ""} · ${t.action_name}`,
-          url: t.target_url,
+        this.todos = todos.currentUser.todos.nodes.map((t) => ({
+          id: `todo-${t.id.split("/").pop()}`,
+          todoId: t.id,
+          title: t.targetEntity?.title ?? t.body,
+          detail: `${t.project?.fullPath ?? t.group?.fullPath ?? ""} · ${t.action}`,
+          url: t.targetUrl,
         }));
-        this.mrs = mrs.map((m) => ({
-          id: `mr-${m.id}`,
-          title: `!${m.iid} ${m.title}`,
-          detail: `${m.references?.full ?? ""} · ${m.detailed_merge_status}${m.has_conflicts ? " · conflicts" : ""}`,
-          url: m.web_url,
-          blocked: m.has_conflicts || /ci_must_pass|not_approved|discussions_not_resolved/.test(m.detailed_merge_status),
-        }));
+        const authored = mrs.currentUser.authoredMergeRequests;
+        this.mrTotal = authored.count;
+        this.mrs = authored.nodes.map((m) => {
+          const status = (m.detailedMergeStatus ?? "").toLowerCase();
+          return {
+            id: `mr-${m.id.split("/").pop()}`,
+            title: `!${m.iid} ${m.title}`,
+            detail: `${m.project.fullPath} · ${status}${m.conflicts ? " · conflicts" : ""}`,
+            url: m.webUrl,
+            pipelineUrl: m.headPipeline?.path ? m.webUrl.match(/^https?:\/\/[^/]+/)[0] + m.headPipeline.path : null,
+            stages: (m.headPipeline?.stages?.nodes ?? []).map((st) => ({ name: st.name, icon: statusIcon(st.detailedStatus?.icon) })),
+            blocked: m.conflicts,
+          };
+        });
         this.error = null;
       } catch (e) {
         this.error = String(e.message ?? e);
@@ -67,29 +114,120 @@ export default class GitLabInbox extends View {
     });
   }
 
+  // Mark as done or snooze: hide the item at once, and bring it back with a refresh if GitLab refuses.
+  todoAction(item, mutation, variables, cx) {
+    this.todos = this.todos.filter((i) => i.id !== item.id);
+    this.snoozing = null;
+    cx.notify();
+    cx.spawn(async (cx) => {
+      try {
+        const data = await this.graphql(mutation, { id: item.todoId, ...variables });
+        const errors = Object.values(data)[0]?.errors ?? [];
+        if (errors.length) throw new Error(errors.join(", "));
+      } catch (e) {
+        this.error = String(e.message ?? e);
+        this.refresh(cx);
+      }
+      cx.notify();
+    });
+  }
+
+  // Start GitLab Duo CLI in a new tab and hand it the item. Duo CLI takes no first prompt on its
+  // command line (Herdr's `task` arrives as an unknown command), so wait until it reports idle
+  // (OSC 7501) and send the prompt with hc.
+  async startDuo(item, cx) {
+    const r = await exec(`${home()}/.local/bin/herdr-app`, ["do", "tab.new", JSON.stringify({
+      name: item.title.slice(0, 24), argv: ["glab", "duo", "cli"] })]);
+    const terminal = JSON.parse(r.stdout || "{}").terminal;
+    if (!terminal) throw new Error((r.stderr || "Could not start GitLab Duo CLI").trim());
+    for (let i = 0; i < 60; i++) {
+      const ls = JSON.parse((await hc(["ls", "--json"])).stdout || "{}");
+      const t = ls.terminals?.find((x) => x.address === terminal);
+      if (!t || t.state !== "live") return;
+      if (t.agent === "gitlab-duo" && t.status === "idle") {
+        await hc(["send", terminal, `Look at ${item.url} and summarize what needs my attention.`]);
+        return;
+      }
+      await cx.sleep(1000);
+    }
+  }
+
+  // A Pajamas icon (icons/, from design.gitlab.com) as a button with a tooltip.
+  iconButton(id, icon, color, t, tooltip, onClick) {
+    return div().id(id).size(22).flex_none().rounded(4).flex().items_center().justify_center().cursor_pointer()
+      .hover((s) => s.bg(t.hover))
+      .tooltip(tooltip)
+      .on_click(onClick)
+      .child(svg(`mods/gitlab-inbox/icons/${icon}.svg`).size(14).text_color(color));
+  }
+
+  button(id, label, color, t, tooltip, onClick) {
+    return div().id(id).px(6).rounded(4).text_size(11).text_color(color)
+      .hover((s) => s.bg(t.hover))
+      .tooltip(tooltip)
+      .on_click(onClick)
+      .child(label);
+  }
+
+  todoButtons(item, t) {
+    if (this.snoozing === item.id) {
+      return SNOOZE_OPTIONS.map(([label, tooltip, until], i) =>
+        this.button(`${item.id}-snooze-${i}`, label, t.accent, t, tooltip,
+          (_e, cx) => this.todoAction(item, SNOOZE_MUTATION, { until: until().toISOString() }, cx)))
+        .concat(this.iconButton(`${item.id}-snooze-cancel`, "close", t.muted, t, "Cancel", (_e, cx) => {
+          this.snoozing = null;
+          cx.notify();
+        }));
+    }
+    return [
+      this.iconButton(`${item.id}-snooze`, "clock", t.muted, t, "Snooze", (_e, cx) => {
+        this.snoozing = item.id;
+        cx.notify();
+      }),
+      this.iconButton(`${item.id}-done`, "check", t.muted, t, "Mark as done",
+        (_e, cx) => this.todoAction(item, DONE_MUTATION, {}, cx)),
+    ];
+  }
+
   row(item, t) {
     return h_flex().id(item.id).gap(6).px(8).py(4).rounded(4).items_center()
       .hover((s) => s.bg(t.raised))
       .child(
-        v_flex().flex_1().overflow_hidden()
+        v_flex().id(`${item.id}-preview`).flex_1().overflow_hidden().cursor_pointer()
+          .on_click(() => openOverlay({ mod: "gitlab-preview", kind: "window", key: "gitlab-preview", width: 0.5, height: 0.8, props: { url: item.url } }))
           .child(div().truncate().text_color(item.blocked ? t.blocked : t.foreground).child(item.title))
           .child(div().truncate().text_size(11).text_color(t.dim).child(item.detail)))
-      .child(
-        div().id(`${item.id}-open`).px(6).rounded(4).text_size(11).text_color(t.muted)
-          .hover((s) => s.bg(t.hover))
-          .on_click(() => exec("open", [item.url]))
-          .child("Open"))
-      .child(
-        div().id(`${item.id}-agent`).px(6).rounded(4).text_size(11).text_color(t.accent)
-          .hover((s) => s.bg(t.hover))
-          .on_click(() => run("tab.new", { name: item.title.slice(0, 24), argv: ["claude"], task: `Look at ${item.url} and summarize what needs my attention.` }))
-          .child("Agent"));
+      .when(!!item.stages?.length, (el) => el.child(this.pipeline(item, t)))
+      .when(!!item.todoId, (el) => el.children(this.todoButtons(item, t)))
+      .when(this.snoozing !== item.id, (el) => el
+        .child(this.iconButton(`${item.id}-open`, "external-link", t.muted, t, "Open in browser",
+          () => exec("open", [item.url])))
+        .child(this.iconButton(`${item.id}-agent`, "tanuki-ai", t.accent, t, "New tab with GitLab Duo CLI: summarize what needs my attention",
+          (_e, cx) => cx.spawn(async (cx) => {
+            try {
+              await this.startDuo(item, cx);
+            } catch (e) {
+              this.error = String(e.message ?? e);
+              cx.notify();
+            }
+          }))));
+  }
+
+  // Like the mini pipeline graph in GitLab: one status icon per stage.
+  pipeline(item, t) {
+    return h_flex().flex_none().gap(1).items_center().children(item.stages.map((st, i) =>
+      div().id(`${item.id}-stage-${i}`).rounded(7).cursor_pointer()
+        .hover((s) => s.bg(t.hover))
+        .tooltip(`${st.name}: ${st.icon}`)
+        .when(!!item.pipelineUrl, (el) => el.on_click(() => exec("open", [item.pipelineUrl])))
+        .child(svg(`mods/gitlab-inbox/icons/status_${st.icon}.svg`).size(14).text_color(COLOR[st.icon] ?? t.dim))));
   }
 
   tabs(t) {
-    const tabs = [["mrs", "Merge requests", this.mrs], ["issues", "Issues", this.issues], ["todos", "To-do items", this.todos]];
-    return h_flex().px(6).gap(2).border_b(1).border_color(t.border).children(tabs.map(([key, label, items]) =>
-      div().id(`tab-${key}`).px(8).py(5).text_size(12).cursor_pointer()
+    const tabs = [["mrs", "Merge requests", this.mrs, "merge-request"], ["issues", "Issues", this.issues, "issues"], ["todos", "To-do items", this.todos, "todo-done"]];
+    return h_flex().px(6).gap(2).border_b(1).border_color(t.border).children(tabs.map(([key, label, items, icon]) =>
+      h_flex().id(`tab-${key}`).gap(5).items_center().px(8).py(5).text_size(12).cursor_pointer()
+        .tooltip(label)
         .text_color(this.tab === key ? t.foreground : t.muted)
         .when(this.tab === key, (el) => el.border_b(2).border_color(t.accent))
         .hover((s) => s.text_color(t.foreground))
@@ -98,7 +236,8 @@ export default class GitLabInbox extends View {
           localStorage.setItem("gitlab-inbox.tab", key);
           cx.notify();
         })
-        .child(`${label} ${items.length}`)));
+        .child(svg(`mods/gitlab-inbox/icons/${icon}.svg`).size(14).text_color(this.tab === key ? t.foreground : t.muted))
+        .child(key === "mrs" && this.mrTotal > items.length ? `${items.length}/${this.mrTotal}` : `${items.length}`)));
   }
 
   current() {
@@ -111,10 +250,9 @@ export default class GitLabInbox extends View {
       .child(
         h_flex().px(8).py(6).justify_between().items_center().border_b(1).border_color(t.border)
           .child(div().font_semibold().text_color(t.foreground).child("GitLab inbox"))
-          .child(div().id("refresh").px(6).rounded(4).text_size(11).text_color(t.muted)
-            .hover((s) => s.bg(t.hover))
-            .on_click((_e, cx) => this.refresh(cx))
-            .child(this.loading ? "Loading" : "Refresh")))
+          .child(this.loading
+            ? svg("mods/workspace-chrome/spinner.svg").size(14).text_color(t.muted).spin(900)
+            : this.iconButton("refresh", "retry", t.muted, t, "Refresh", (_e, cx) => this.refresh(cx))))
       .child(this.tabs(t))
       .when(!!this.error, (el) => el.child(div().p(8).text_color(t.blocked).child(this.error)))
       .child(
