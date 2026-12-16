@@ -582,6 +582,44 @@ CLI reports it as `gitlab-duo` once [gitlab-lsp!4587](https://gitlab.com/gitlab-
 ships. To check what a terminal reports, run `hc ls` and `hc get <terminal>`.
 `herdr-app --skill` and `hc --skill` print manuals for coding agents.
 
+Personal mods and the layout live in [.config/herdr-app/mods](.config/herdr-app/mods)
+and [.config/herdr-app/layouts](.config/herdr-app/layouts). `setup.sh` copies
+them, like the icons, until it is tested whether Herdr loads them through symlinks:
+
+1. `my-sheet-side`: a clone of the shipped `sheet-side` sidebar that groups spaces
+   by their folder below `~/dev/work/`, and keeps remote machines in their own groups.
+   It stays under Herdr's [Apache License 2.0](https://github.com/herdrdev/herdr),
+   and the changed files say what changed.
+1. `gitlab-inbox`: merge requests, issues, and to-do items from `glab api` in tabs,
+   with actions to open an item or start an agent on it.
+1. `my-main.json`: a clone of the `main` layout with `my-sheet-side`, and a right
+   column with the GitLab inbox, changes, and files.
+
+Edit a mod in the repository, rerun `setup.sh`, and run `herdr-app check <mod folder>`.
+Herdr writes `gpui-kit.d.ts` and `jsconfig.json` into each mod folder; they stay untracked.
+
+Scripts for Claude Code hooks live in [.local/bin](.local/bin), linked into
+`~/.local/bin`, so they stay outside the folder Herdr owns:
+
+1. `my-herdr-tab-mr-name` renames the current tab to `Review <iid>` or `MR <iid>` when a
+   prompt references a merge request. Port of the
+   [herdr auto rename hook](https://gitlab.com/jessieay/jessieay/-/snippets/6073662)
+   by Jessie Young.
+1. `my-herdr-resume` resumes Claude Code sessions after a reboot, because Herdr brings
+   terminals back as a shell. In testing.
+
+The hooks stay in the local `~/.claude/settings.json`:
+
+```json
+"hooks": {
+  "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "~/.local/bin/my-herdr-tab-mr-name 2>/dev/null || true", "timeout": 10 }] }],
+  "SessionStart": [{ "hooks": [{ "type": "command", "command": "~/.local/bin/my-herdr-resume save" }] }],
+  "SessionEnd": [{ "hooks": [{ "type": "command", "command": "~/.local/bin/my-herdr-resume forget" }] }]
+}
+```
+
+After a reboot, run `my-herdr-resume restore`.
+
 #### Starship
 
 Starship's configuration lives in [.config/starship.toml](.config/starship.toml).

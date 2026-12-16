@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Resume Claude Code sessions in Herdr after a reboot.
+#
+# Herdr brings lost terminals back as a shell in their last folder, with the
+# same address, but never runs the agent again. This script remembers which
+# Claude Code session ran in which terminal, and types the resume command
+# into terminals that are back at a shell.
+#
+#   my-herdr-resume save      Claude Code SessionStart hook (reads hook JSON on stdin)
+#   my-herdr-resume forget    Claude Code SessionEnd hook (you quit, so stay quit)
+#   my-herdr-resume restore   Run once after a reboot
+#
+# Requires: jq, hc (herdr-core)
+
+set -euo pipefail
+
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/my-herdr-resume"
+
+case "${1:-}" in
+  save)
+    [ -n "${HC_TERMINAL_ID:-}" ] || exit 0
+    input=$(cat)
+    session=$(jq -r '.session_id // empty' <<<"$input")
+    cwd=$(jq -r '.cwd // empty' <<<"$input")
+    [ -n "$session" ] && [ -n "$cwd" ] || exit 0
+    mkdir -p "$STATE_DIR"
+    printf 'cd %q && claude --resume %q\n' "$cwd" "$session" >"$STATE_DIR/$HC_TERMINAL_ID"
+    ;;
+  forget)
+    [ -n "${HC_TERMINAL_ID:-}" ] || exit 0
+    # Only on a deliberate exit. A reboot must not delete the record.
+    reason=$(jq -r '.reason // empty')
+    case "$reason" in
+      prompt_input_exit | logout) rm -f "$STATE_DIR/$HC_TERMINAL_ID" ;;
+    esac
+    ;;
+  restore)
+    [ -d "$STATE_DIR" ] || exit 0
+    shells=$(hc ls --json | jq -r '.terminals[] | select(.agent == "zsh" or .agent == "bash") | .address')
+    for file in "$STATE_DIR"/*; do
+      [ -f "$file" ] || continue
+      terminal=$(basename "$file")
+      if grep -qx "$terminal" <<<"$shells"; then
+        echo "Resuming in $terminal: $(cat "$file")"
+        hc send "$terminal" "$(cat "$file")"
+      fi
+    done
+    ;;
+  *)
+    echo "Usage: my-herdr-resume save|forget|restore" >&2
+    exit 1
+    ;;
+esac

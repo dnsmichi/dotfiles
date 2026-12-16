@@ -71,6 +71,14 @@ work at GitLab and is hosted at `dnsmichi/dotfiles`.
   the task needs, because Herdr rewrites `settings.json` through the link.
   Afterwards, check `~/.config/herdr-app/` for `*.error` files, ask the user to
   verify the change in the app, then check the file and its symlink again.
+- Personal Herdr mods and layouts live in `.config/herdr-app/mods/` and
+  `.config/herdr-app/layouts/`, and `setup.sh` copies them file by file. Track
+  only the source files, not the `gpui-kit.d.ts` and `jsconfig.json` that Herdr
+  writes. Never track shipped mods or layouts, or `layouts/.state/`. Run
+  `herdr-app check <mod folder>` and `herdr-app status` after a change.
+- Scripts that Claude Code hooks call live in `.local/bin/` with a `my-herdr-`
+  prefix, not in `~/.config/herdr-app/`, which Herdr owns. The `my-` prefix
+  avoids clashes with commands Herdr may ship in `~/.local/bin`.
 - Ghostty is installed and updated directly from ghostty.org; do not add it to
   `Brewfile` unless the user changes that decision. Track its configuration in
   `.config/ghostty/` to mirror its target location under the home directory.

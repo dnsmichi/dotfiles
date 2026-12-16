@@ -193,6 +193,8 @@ main() {
     .config/herdr-app/settings.json
     .config/herdr-app/themes/gruvbox-dark-hard.json
     .config/herdr-app/themes/gruvbox-light-hard.json
+    .local/bin/my-herdr-resume
+    .local/bin/my-herdr-tab-mr-name
     .config/mise/config.toml
     .config/nvim
     .config/starship.toml
@@ -213,6 +215,12 @@ main() {
     [[ -f "${icon_file}" ]] || continue
     ensure_managed_copy "${icon_file#"${REPOSITORY_DIR}"/}"
   done
+
+  # Copy personal mods and layouts while testing whether Herdr loads them through symlinks.
+  local herdr_file
+  while IFS= read -r -d '' herdr_file; do
+    ensure_managed_copy "${herdr_file#"${REPOSITORY_DIR}"/}"
+  done < <(find "${REPOSITORY_DIR}/.config/herdr-app/mods" "${REPOSITORY_DIR}/.config/herdr-app/layouts" -type f -print0)
 
   # Claude Code, Codex, and GitLab Duo read global instructions from their own directories.
   ensure_managed_link .agents/AGENTS.md "${HOME}/.claude/CLAUDE.md"
