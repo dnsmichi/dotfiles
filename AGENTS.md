@@ -44,9 +44,10 @@ work at GitLab and is hosted at `dnsmichi/dotfiles`.
 - Keep the setup small. Add a dependency, configuration layer, or automation
   only for a demonstrated need, and document why it exists.
 - Preserve the current learning sequence: Ghostty and tmux, then Starship,
-  then Neovim. Herdr and cmux belong to the Agentic AI phase, as workspaces for
-  coding agents rather than replacements for Ghostty or tmux. Herdr comes first
-  as the agent workspace to learn; cmux stays as an additional tool.
+  then Neovim. Herdr belongs to the Agentic AI phase, as the workspace for
+  coding agents rather than a replacement for Ghostty or tmux. Rex is a
+  candidate to evaluate as an alternative; do not add its configuration until
+  the user decides to adopt it.
 - Herdr is installed from its DMG and updates itself and herdr-core; do not add
   it to `Brewfile` unless the user changes that decision. It does not read the
   Ghostty configuration. `~/.config/herdr-app/` mixes user files with files the
@@ -70,10 +71,6 @@ work at GitLab and is hosted at `dnsmichi/dotfiles`.
   the task needs, because Herdr rewrites `settings.json` through the link.
   Afterwards, check `~/.config/herdr-app/` for `*.error` files, ask the user to
   verify the change in the app, then check the file and its symlink again.
-- cmux is installed from its DMG and updates itself with Sparkle; do not add it
-  to `Brewfile` unless the user changes that decision. It reads the Ghostty
-  configuration, so track only cmux-specific settings that differ from the
-  defaults in `.config/cmux/cmux.json`.
 - Ghostty is installed and updated directly from ghostty.org; do not add it to
   `Brewfile` unless the user changes that decision. Track its configuration in
   `.config/ghostty/` to mirror its target location under the home directory.

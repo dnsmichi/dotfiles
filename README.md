@@ -34,8 +34,8 @@ A quick overview to pick what is interesting for your own setup. Each area links
   land in this repository. Rerun it any time to update packages and restore links;
   it never overwrites local changes, and shows a diff instead.
 - **Terminal**: [Ghostty](#terminal-and-shell) with tmux, and plain Zsh with a few
-  small configuration files instead of a framework. [Herdr](#install-herdr) and
-  [cmux](#install-cmux) run coding agents side by side. The Starship prompt, Atuin shell
+  small configuration files instead of a framework. [Herdr](#install-herdr) runs
+  coding agents side by side. The Starship prompt, Atuin shell
   history, and zoxide keep it keyboard-driven and fast.
 - **Editors**: [Neovim with LazyVim](#neovim-with-lazyvim) for the terminal, and
   [VS Code](#vs-code) with a tracked extension list.
@@ -73,7 +73,6 @@ which lists every step and sub-section as a tickable checklist.
    1. [GitLab Duo CLI](#gitlab-duo-cli)
    1. [Claude](#claude)
    1. [Install Herdr](#install-herdr)
-   1. [Install cmux](#install-cmux)
    1. [Glean](#glean)
    1. [Other agentic AI tools for integration guides](#other-agentic-ai-tools-for-integration-guides)
 1. [Personal settings](#personal-settings)
@@ -299,7 +298,7 @@ Run `claude` and set the following:
 
 [Herdr](https://herdr.dev/) is a desktop app for coding agents, with spaces,
 tabs, and an agents list that shows which agent is waiting for you. Start with
-Herdr when learning to run agents in parallel; cmux below is an additional option.
+Herdr when learning to run agents in parallel.
 
 Download the DMG from [herdr.dev/download](https://herdr.dev/download/) and drag
 Herdr to `Applications`. Open it once: it installs herdr-core (`hc`), links
@@ -314,14 +313,9 @@ mv ~/.config/herdr-app/settings.json ~/.config/herdr-app/settings.json.orig
 ./setup.sh
 ```
 
-#### Install cmux
-
-[cmux](https://cmux.com/) is a Ghostty-based terminal with vertical tabs and
-notifications for coding agents running in parallel.
-
-Download the DMG from the [latest release](https://github.com/manaflow-ai/cmux/releases/latest),
-drag cmux to `Applications`, and enable automatic updates when asked. cmux reads
-the Ghostty configuration, so open it and check that it uses the same theme and font as Ghostty.
+[Rex](https://www.superlogical.com/rex) by Superlogical is a candidate to evaluate
+as an alternative agent workspace. It defines the OSC 7501 status protocol that
+Herdr reads. Not installed or configured here yet.
 
 #### Glean
 
@@ -537,7 +531,6 @@ The terminal, shell, and prompt tools used every day, and their tracked configur
 | Terminal app    | [Ghostty](https://ghostty.org/) |
 | Multiplexer     | [tmux](https://github.com/tmux/tmux) |
 | Agent workspace | [Herdr](https://herdr.dev/) |
-| Agent terminal  | [cmux](https://cmux.com/) |
 | Shell           | ZSH and [Starship](https://starship.rs/) |
 | Shell history   | [Atuin](https://atuin.sh/) (`Ctrl-R`) in addition to ZSH history (`cursor up/down`) |
 | Navigation      | [zoxide](https://github.com/ajeetdsouza/zoxide) (`z <dir>`) and [fzf](https://github.com/junegunn/fzf) |
@@ -588,14 +581,6 @@ Herdr does not guess it from the screen. Claude Code reports it natively. GitLab
 CLI reports it as `gitlab-duo` once [gitlab-lsp!4587](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4587)
 ships. To check what a terminal reports, run `hc ls` and `hc get <terminal>`.
 `herdr-app --skill` and `hc --skill` print manuals for coding agents.
-
-#### cmux
-
-cmux uses the [Ghostty](#ghostty) configuration for theme, font, and keybindings.
-Its own settings live in [.config/cmux/cmux.json](.config/cmux/cmux.json), which
-tracks only the changes from the defaults: Neovim as the editor, no usage analytics,
-text box actions that keep the agents' permission prompts, and no integrations
-for unused agents. Run `cmux reload-config` after editing either file.
 
 #### Starship
 

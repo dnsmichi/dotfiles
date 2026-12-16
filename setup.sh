@@ -188,7 +188,6 @@ main() {
     .ssh/allowed_signers
     .ssh/gitlab_work.pub
     .config/atuin/config.toml
-    .config/cmux/cmux.json
     .config/ghostty/config.ghostty
     .config/herdr-app/programs.json
     .config/herdr-app/settings.json
