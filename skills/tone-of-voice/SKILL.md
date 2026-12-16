@@ -45,6 +45,8 @@ Michael writes the way he talks: direct, honest, practical, and curious. He buil
 
 **Warm but direct.** Friendly, but not fluffy. Helpful, but not apologetic. Opinionated when it helps the reader.
 
+**Don't assume pronouns.** Use they/them for people whose pronouns you don't know, or use their name or GitLab handle. A name or a role is not a reliable signal. This applies to MR descriptions, commit messages, issue comments, and chat replies.
+
 **Readable structure matters.** Use headings, lists, and code blocks to guide the reader through the workflow. Keep the hierarchy shallow.
 
 **Practical endings.** End with an invitation, a next step, a takeaway, or a callback. Do not end with a generic summary if a stronger closing is possible.
@@ -108,6 +110,19 @@ Blog posts are a special case and override the default short sentence rhythm.
 * If linking to docs, explain what the person will find there
 * Close with an offer to continue the conversation
 
+### **GitLab issue and MR comments**
+
+* Write in the first person: "I", not "we"
+* Keep it short. One line is fine when it says everything: "This was superseded by another MR.", "That was for testing only, not needed for prod."
+* Open with the mention, then thanks when it fits: "@name Thanks!", "@name Thanks for the pointer to ..."
+* Hedge honestly instead of overstating: "I think ...", "It feels a bit like ...", "Not my call, but ...", "Currently not sure how to approach this best ..."
+* Say openly what you can and can't take on: "That's more maintenance than I can take on voluntarily.", "No pressure, let's see how far I can get this week."
+* Use short labels to frame a point: "Idea:", "FYI", "Example:", "cc @name"
+* Offer the next action: "I can create one, if everyone agrees ...", "I'll create an MR to revert ..."
+* Apologize briefly when a reply is late, then get to the point: "Sorry for the late reply."
+* Link issues, MRs, and docs inline with full URLs
+* Casual is fine: an occasional ":D" or a " - " to connect two thoughts
+
 ### **README and AGENTS.md**
 
 * Start with what this does in one sentence
@@ -123,14 +138,13 @@ Blog posts are a special case and override the default short sentence rhythm.
 * Keep updates compact and useful
 * Use past tense for completed work and present or future tense for work in progress
 
-## **Things Michael actually says**
+## **Phrases for blog posts and talks**
 
-Use these sparingly:
+Use these sparingly in blog posts, talks, and CFPs. They don't fit issue or MR comments:
 
 * Let’s find out.
 * We will learn together.
 * That is where it gets interesting.
-* Worth knowing:
 * Spoiler:
 * Your mileage may vary.
 * This is where we got stuck.
