@@ -18,6 +18,12 @@
 
 - For linting, formatting, and tests, use the commands the project documents. When the project defines containers for them, such as services in `compose.yml` or a Makefile target that runs them, prefer those over installing tools on the host, so versions match CI. Do not start other containers or mount paths outside the project.
 
+## Worktrees and containers
+
+- Create worktrees next to the main checkout, never in temporary or scratchpad folders. Push new branches with `git push -u`.
+- To clean up or prune worktrees, use the `worktree-cleanup` skill.
+- Use `docker compose run --rm` for one-off commands, and stop Docker Compose services you started with `docker compose down`. Never stop containers you did not start.
+
 ## Merge requests
 
 - Create new branches from the freshly fetched remote default branch, such as `origin/main`, not from a local branch that may be stale.
