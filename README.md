@@ -663,7 +663,7 @@ for Claude Code, Codex, and GitLab Duo.
 | [correctness-guard](skills/correctness-guard/SKILL.md) | Fact-first, uncertainty-aware answers for evidence-sensitive tasks |
 | [screenshot-redaction](skills/screenshot-redaction/SKILL.md) | Cover personal data in screenshots with solid ImageMagick boxes before sharing |
 | [tone-of-voice](skills/tone-of-voice/SKILL.md) | Michael's writing voice for posts, talks, and documentation |
-| [worktree-cleanup](skills/worktree-cleanup/SKILL.md) | Remove worktrees whose merge requests are merged or closed, and list the ones to keep |
+| [worktree-cleanup](skills/worktree-cleanup/SKILL.md) | Remove worktrees whose merge requests are merged or closed, with their Docker Compose containers and networks, and list the ones to keep |
 
 `setup.sh` also links these skills unchanged from the
 [gitlab-org/ai/skills](https://gitlab.com/gitlab-org/ai/skills) clone, listed in
