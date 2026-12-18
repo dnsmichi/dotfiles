@@ -614,15 +614,17 @@ Scripts for Claude Code hooks live in [.local/bin](.local/bin), linked into
 1. `my-herdr-resume` resumes Claude Code sessions after a reboot, because Herdr brings
    terminals back as a shell. In testing.
 
-The hooks stay in the local `~/.claude/settings.json`:
+The hooks come from the `herdr-hooks` Claude Code plugin in
+[claude-plugins/herdr-hooks](claude-plugins/herdr-hooks), so `~/.claude/settings.json`
+stays a local file. Install it once from the local marketplace in this repository:
 
-```json
-"hooks": {
-  "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "~/.local/bin/my-herdr-tab-mr-name 2>/dev/null || true", "timeout": 10 }] }],
-  "SessionStart": [{ "hooks": [{ "type": "command", "command": "~/.local/bin/my-herdr-resume save" }] }],
-  "SessionEnd": [{ "hooks": [{ "type": "command", "command": "~/.local/bin/my-herdr-resume forget" }] }]
-}
+```shell
+claude plugin marketplace add ~/dev/work/dotfiles
+claude plugin install herdr-hooks@dotfiles --scope user
 ```
+
+Claude Code loads the plugin from the repository folder, so edits apply in the next
+session, or after `/reload-plugins`, without reinstalling.
 
 After a reboot, run `my-herdr-resume restore`.
 

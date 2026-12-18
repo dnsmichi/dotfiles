@@ -1,0 +1,5 @@
+{
+  "name": "herdr-hooks",
+  "description": "Claude Code hooks for Herdr: name tabs after merge requests, resume sessions after a reboot",
+  "version": "0.1.0"
+}
