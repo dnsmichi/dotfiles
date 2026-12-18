@@ -294,6 +294,9 @@ Run `claude` and set the following:
 1. Theme / text style: `Auto` to follow Ghostty and Starship defaults.
 1. Login method: Account with subscription. Follow the OAuth login popup.
 
+See [Claude Code settings](docs/claude-settings.md) for the permissions, model, and sandbox
+settings in `~/.claude/settings.json`.
+
 #### Install Herdr
 
 [Herdr](https://herdr.dev/) is a desktop app for coding agents, with spaces,
