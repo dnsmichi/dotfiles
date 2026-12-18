@@ -22,7 +22,7 @@
 
 - Create worktrees next to the main checkout, never in temporary or scratchpad folders. Push new branches with `git push -u`.
 - To clean up or prune worktrees, use the `worktree-cleanup` skill.
-- Use `docker compose run --rm` for one-off commands, and stop Docker Compose services you started with `docker compose down`. Never stop containers you did not start.
+- Use `docker compose run --rm` for one-off commands, and stop Docker Compose services you started with `docker compose down`. `run --rm` leaves the project network behind; the `worktree-cleanup` skill removes it with the worktree. Never stop other containers you did not start.
 
 ## Merge requests
 
