@@ -607,10 +607,14 @@ them, like the icons, until it is tested whether Herdr loads them through symlin
    their status, a count of sessions waiting for input, and a link to each session.
    It opens on the sessions that need you. Session goals stay hidden until you toggle
    them, because they show work content.
+1. `gitlab-software-factory`: open GitLab Software Factory work items in a group, found by
+   a label (default `built-with-sf` in `gitlab-da`), with their stage from Triage to Ship,
+   the steps done, and the Duo sessions that wait for you. GitLab computes the factory
+   progress in the browser, so the mod ports its stage and step rules.
 1. `my-stack-tabs`: labeled tabs for a layout stack, because Herdr's built-in strip
    shows numbers.
 1. `my-main.json`: a clone of the `main` layout with spaces, files, and Git as tabs on
-   the left, and the status strip, GitLab inbox, and GitLab Duo sessions on the right.
+   the left, and the status strip, GitLab inbox, Software Factory, and GitLab Duo sessions on the right.
 
 Each mod's `icons/` folder has a `LICENSE.md` with the source, copyright, and license
 of its icons.
