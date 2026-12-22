@@ -193,12 +193,48 @@
           "children": [
             {
               "id": "spaces",
-              "type": "block",
-              "content": {
-                "mod": "my-sheet-side",
-                "props": {
-                  "part": "spaces"
+              "type": "column",
+              "children": [
+                {
+                  "id": "spaces-local",
+                  "type": "block",
+                  "content": {
+                    "mod": "my-sheet-side",
+                    "props": {
+                      "part": "spaces",
+                      "tree": true,
+                      "brand": true,
+                      "machines": "local"
+                    }
+                  },
+                  "size": {
+                    "weight": 4
+                  },
+                  "min": 120
+                },
+                {
+                  "id": "spaces-remote",
+                  "type": "block",
+                  "content": {
+                    "mod": "my-sheet-side",
+                    "props": {
+                      "part": "spaces",
+                      "tree": true,
+                      "brand": true,
+                      "machines": "remote"
+                    }
+                  },
+                  "size": {
+                    "weight": 1
+                  },
+                  "min": 60
                 }
+              ],
+              "divider": {
+                "width": 1,
+                "color": "border",
+                "hover": "accent",
+                "active": "accent"
               }
             },
             {
@@ -277,7 +313,7 @@
           "id": "tabs",
           "type": "block",
           "content": {
-            "mod": "sheet-tabs"
+            "mod": "my-sheet-tabs"
           },
           "size": {
             "px": 46
@@ -309,7 +345,7 @@
                     "pane": {
                       "header": {
                         "content": {
-                          "mod": "sheet-pane"
+                          "mod": "my-sheet-pane"
                         },
                         "height": 32,
                         "program_background": true
@@ -383,67 +419,90 @@
       "resizable": false
     },
     {
-      "id": "right",
+      "id": "right-area",
       "type": "column",
+      "size": {
+        "px": 460
+      },
+      "min": 360,
+      "max": 1200,
       "children": [
         {
-          "id": "agents",
+          "id": "status-strip",
           "type": "block",
           "content": {
-            "mod": "my-sheet-side",
+            "mod": "my-status-strip"
+          },
+          "size": {
+            "px": 44
+          }
+        },
+        {
+          "id": "machine-stats",
+          "type": "block",
+          "content": {
+            "mod": "machine-stats",
             "props": {
-              "part": "agents"
+              "headless": true
             }
           },
           "size": {
-            "weight": 1
-          },
-          "min": 90
+            "px": 0
+          }
         },
         {
-          "id": "dap-sessions",
-          "type": "block",
-          "content": {
-            "mod": "dap-sessions"
-          },
+          "id": "inbox-column",
+          "type": "column",
+          "children": [
+            {
+              "id": "inbox",
+              "type": "block",
+              "content": {
+                "mod": "gitlab-inbox"
+              }
+            }
+          ],
           "size": {
-            "weight": 1
+            "weight": 3
           },
-          "min": 90
+          "divider": {
+            "width": 1,
+            "color": "border"
+          }
+        },
+        {
+          "id": "right",
+          "type": "column",
+          "children": [
+            {
+              "id": "dap-sessions",
+              "type": "block",
+              "content": {
+                "mod": "dap-sessions"
+              },
+              "size": {
+                "weight": 1
+              },
+              "min": 90
+            }
+          ],
+          "size": {
+            "weight": 2
+          },
+          "divider": {
+            "width": 1,
+            "color": "border",
+            "hover": "accent",
+            "active": "accent"
+          },
+          "min": 120
         }
       ],
-      "size": {
-        "px": 320
-      },
-      "min": 280,
-      "max": 900,
       "divider": {
         "width": 1,
         "color": "border",
         "hover": "accent",
         "active": "accent"
-      }
-    },
-    {
-      "id": "inbox-column",
-      "type": "column",
-      "children": [
-        {
-          "id": "inbox",
-          "type": "block",
-          "content": {
-            "mod": "gitlab-inbox"
-          }
-        }
-      ],
-      "size": {
-        "px": 380
-      },
-      "min": 280,
-      "max": 900,
-      "divider": {
-        "width": 1,
-        "color": "border"
       }
     }
   ],
@@ -460,5 +519,6 @@
   "preview": "mods/sheet-tabs/preview.svg",
   "link_handlers": [
     "gitlab-preview"
-  ]
+  ],
+  "toast": "my-toast"
 }

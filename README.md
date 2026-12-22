@@ -587,19 +587,33 @@ and [.config/herdr-app/layouts](.config/herdr-app/layouts). `setup.sh` copies
 them, like the icons, until it is tested whether Herdr loads them through symlinks:
 
 1. `my-sheet-side`: a clone of the shipped `sheet-side` sidebar that groups spaces
-   by their folder below `~/dev/work/`, and keeps remote machines in their own groups.
-   It stays under Herdr's [Apache License 2.0](https://github.com/herdrdev/herdr),
-   and the changed files say what changed.
+   by their folder below `~/dev/work/`, lists each space's agents underneath with
+   GitLab status icons, and has foldable and pinnable groups. Local and remote
+   machines get their own panels. It stays under Herdr's
+   [Apache License 2.0](https://github.com/herdrdev/herdr), and the changed files
+   say what changed.
+1. `my-sheet-tabs` and `my-sheet-pane`: clones of the shipped tab bar and pane header
+   with 16px status icons in GitLab colors. The pane header keeps its split, zoom,
+   and close actions visible.
+1. `my-status-strip`: one line with CPU, RAM, and disk use from the shipped
+   `machine-stats` mod, and counts of Git worktrees, Docker containers, and agents.
+1. `my-toast`: notifications that say which agent finished or needs you, with its task
+   or question, and where it runs. Agent notifications stay open until dismissed,
+   looked at, or the agent continues, with at most 3 at once.
 1. `gitlab-inbox`: merge requests, issues, and to-do items from `glab api` in tabs,
-   with actions to open an item or start an agent on it.
+   with actions to open an item or start an agent on it. It opens on the items that
+   need you, with a filter to show all.
 1. `dap-sessions`: the GitLab Duo sessions panel. It lists Agent Platform sessions from `glab api graphql`, with
    their status, a count of sessions waiting for input, and a link to each session.
-   Session goals stay hidden until you toggle them, because they show work content.
+   It opens on the sessions that need you. Session goals stay hidden until you toggle
+   them, because they show work content.
 1. `my-stack-tabs`: labeled tabs for a layout stack, because Herdr's built-in strip
    shows numbers.
-1. `my-main.json`: a clone of the `main` layout with spaces and files as tabs on the
-   left, agents and agent sessions on the right, and a bottom panel with tabs for the
-   GitLab inbox and changes.
+1. `my-main.json`: a clone of the `main` layout with spaces, files, and Git as tabs on
+   the left, and the status strip, GitLab inbox, and GitLab Duo sessions on the right.
+
+Each mod's `icons/` folder has a `LICENSE.md` with the source, copyright, and license
+of its icons.
 
 Edit a mod in the repository, rerun `setup.sh`, and run `herdr-app check <mod folder>`.
 Herdr writes `gpui-kit.d.ts` and `jsconfig.json` into each mod folder; they stay untracked.
