@@ -9,6 +9,7 @@
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { spaces, machines, panes, run, openOverlay, exec, hc, shared, setShared, watchFolder, window, checking, layoutOptions, appHome } from "herdr";
+import { BRAND } from "./agents.js";
 
 // Where a space is now: its first terminal's live folder, else where it was made.
 // `ps`: panes(), read once by the caller (each read copies every pane).
@@ -116,6 +117,10 @@ export function groupOf(path) {
   return path.slice(at + GROUP_ROOT.length).split("/")[0] || OTHER;
 }
 const byGroup = (a, b) => (a === OTHER) - (b === OTHER) || a.localeCompare(b);
+// Pinned groups go first. Read fresh: the local and remote panels share the store.
+const pinnedGroups = () => {
+  try { return new Set(JSON.parse(localStorage.getItem("groups.pinned") ?? "[]")); } catch { return new Set(); }
+};
 
 // Debug log: ~/.config/herdr-app/my-sheet-side.log, one line each time the groups change.
 // Follow it with `tail -f ~/.config/herdr-app/my-sheet-side.log`. Mods cannot append to files.
@@ -149,6 +154,7 @@ export class SpaceList {
       for (const state of Object.values(this.reconnecting)) state.busy = false;
     } catch { this.reconnecting = {}; }
     try { this.folded = new Set(JSON.parse(localStorage.getItem("machines.folded") ?? "[]")); } catch { this.folded = new Set(); }
+    try { this.groupsFolded = new Set(JSON.parse(localStorage.getItem("groups.folded") ?? "[]")); } catch { this.groupsFolded = new Set(); }
     if (checking()) return;
     this.refreshMachines(cx);
     cx.timer.every(15000, cx => { if (window()?.visible) this.refreshMachines(cx); });
@@ -412,7 +418,9 @@ export class SpaceList {
       if (r.tree && blocks.length) blocks[blocks.length - 1].push(r);
       else blocks.push([r]);
     }
-    out.splice(0, out.length, ...blocks.sort((a, b) => byGroup(a[0].group, b[0].group)).flat());
+    const pins = pinnedGroups();
+    out.splice(0, out.length, ...blocks.sort((a, b) => pins.has(b[0].group) - pins.has(a[0].group)
+      || byGroup(a[0].group, b[0].group)).flat());
     const named = new Map();
     for (const r of out) named.set(r.group, [...(named.get(r.group) ?? []), r.w.name ?? r.w.id]);
     const groups = [...named].map(([g, names]) => `${g}: ${names.join(", ")}`).join(" | ");
@@ -444,7 +452,8 @@ export class SpaceList {
 
   // The rows, under a header per machine once one isn't this computer.
   grouped(t, collapsed, sp, ms, colors) {
-    const rows = this.ordered(sp, ms);
+    // only: "local" or "remote" splits the list into two panels.
+    const rows = this.ordered(sp, ms).filter(r => !this.only || (this.only === "remote") === Boolean(r.w.machine));
     const fromIndex = this.pressed === null ? -1 : sp.findIndex(s => s.id === this.pressed);
     const draw = r => {
       const fill = markFill(t, colors[r.w.id]);
@@ -454,7 +463,9 @@ export class SpaceList {
     // children, and machine headers, login notes and loading rows count too.
     this.activeAt = -1;
     let before = 0;
-    const remote = [...new Set([...rows.map(r => r.w.machine).filter(Boolean), ...this.machines.map(m => m.name), ...Object.keys(this.reconnecting)])].sort();
+    const remote = this.only === "local" ? [] : [...new Set([...rows.map(r => r.w.machine).filter(Boolean), ...this.machines.map(m => m.name), ...Object.keys(this.reconnecting)])].sort();
+    if (this.only === "remote" && !remote.length) return [h_flex().id("no-remote").h(28).flex_none().px(8).items_center()
+      .text_size(12).text_color(t.dim).child("No remote machines yet")];
     const loading = m => {
       const layout = ms.find(k => k.name === m)?.layout;
       return layout === "loading" || (!layout && this.machines.some(k => k.name === m && k.state === "connected"))
@@ -467,7 +478,7 @@ export class SpaceList {
       this.activeAt = active;
       return items;
     }
-    const machineNames = [null, ...remote];
+    const machineNames = this.only === "remote" ? remote : [null, ...remote];
     return machineNames.flatMap((m) => {
       const mine = rows.filter((r) => (r.w.machine ?? null) === m);
       const repair = this.reconnecting[m];
@@ -540,20 +551,64 @@ export class SpaceList {
     const items = [];
     let active = -1;
     rows.forEach((r, n) => {
-      if (n === 0 || r.group !== rows[n - 1].group) items.push(this.separator(r.group, n === 0, t, collapsed, r.w.machine));
+      const key = `${r.w.machine ?? "local"}/${r.group}`;
+      if (n === 0 || r.group !== rows[n - 1].group) {
+        const members = rows.filter(x => x.group === r.group);
+        items.push(this.separator(r.group, n === 0, t, collapsed, r.w.machine, members));
+      }
+      // A folded group keeps a space that needs you, or the active one, in sight.
+      if (this.groupsFolded.has(key) && !collapsed && !r.w.active && r.w.status !== "blocked") return;
       if (r.w.active) active = items.length;
       items.push(draw(r));
+      // Tree mode: the space's agents right under it.
+      if (!collapsed && this.after) items.push(...this.after(r));
     });
     return { items, active };
   }
 
   // A thin line and the group's name above its first space; only the line when the sidebar is a rail.
-  separator(group, first, t, collapsed, machine) {
-    return h_flex().id(`group-${machine ?? "local"}-${group}`).flex_none().gap(6).items_center().px(collapsed ? 4 : 8)
-      .when(!first, el => el.mt(6))
-      .h(collapsed ? 9 : 22)
-      .when(!collapsed, el => el.child(div().flex_none().text_size(10.5).font_semibold().text_color(t.dim).child(group)))
-      .child(div().flex_1().h(1).bg(t.border));
+  separator(group, first, t, collapsed, machine, members = []) {
+    const key = `${machine ?? "local"}/${group}`;
+    const folded = this.groupsFolded.has(key);
+    const needs = members.filter(r => r.w.status === "blocked").length;
+    const pinned = pinnedGroups().has(group);
+    const hovered = this.hoverGroup === key;
+    return h_flex().id(`group-${machine ?? "local"}-${group}`)
+      .on_hover((over, cx) => {
+        if (over) this.hoverGroup = key;
+        else if (this.hoverGroup === key) this.hoverGroup = null;
+        cx.notify();
+      }).flex_none().gap(6).items_center().px(collapsed ? 4 : 8)
+      .when(!first, el => el.mt(collapsed ? 6 : 14))
+      .h(collapsed ? 9 : 24)
+      .when(!collapsed, el => el.rounded(5).cursor_pointer().hover(s => s.bg(t.hover))
+        .tooltip(folded ? `Show ${group}` : `Fold ${group}`)
+        .on_click((_e, cx) => {
+          // Re-read first: the local and remote panels share this store.
+          try { this.groupsFolded = new Set(JSON.parse(localStorage.getItem("groups.folded") ?? "[]")); } catch {}
+          folded ? this.groupsFolded.delete(key) : this.groupsFolded.add(key);
+          this.save("groups.folded", [...this.groupsFolded]);
+          cx.notify();
+        }))
+      .when(!collapsed && this.brand, el => el.child(div().size(6).flex_none().bg(BRAND.accent)))
+      .when(!collapsed, el => el.child(div().flex_none().text_size(10.5).font_semibold().text_color(t.dim)
+        .child(this.brand ? group.toUpperCase() : group)))
+      .child(div().flex_1().h(1).bg(t.border))
+      .when(!collapsed && (pinned || hovered), el => el.child(div().id(`group-pin-${key}`).p(2).rounded(4).flex_none()
+        .text_color(pinned ? t.foreground : t.dim).cursor_pointer().hover(s => s.bg(t.hover).text_color(t.foreground))
+        .tooltip(pinned ? `Unpin ${group}` : `Pin ${group} to the top`)
+        .on_click((_e, cx) => {
+          cx.stop_propagation();
+          const pins = pinnedGroups();
+          pinned ? pins.delete(group) : pins.add(group);
+          this.save("groups.pinned", [...pins]);
+          cx.notify();
+        })
+        .child(svg(`mods/workspace-chrome/${pinned && hovered ? "pin-off" : "pin"}.svg`).size(12))))
+      .when(!collapsed && folded, el => el.child(div().flex_none().text_size(10.5).text_color(t.dim).child(String(members.length))))
+      .when(!collapsed && needs > 0 && Boolean(this.brand), el => el.child(div().flex_none().px(5).rounded(4).bg(BRAND.blocked)
+        .text_color(BRAND.onBlocked).text_size(10.5).font_semibold().child(String(needs))))
+      .when(!collapsed, el => el.child(svg(`mods/workspace-chrome/chevron-${folded ? "right" : "down"}.svg`).size(11).flex_none().text_color(t.dim)));
   }
 
   gitTail(g, tree, name, t) {
@@ -595,6 +650,7 @@ export class SpaceList {
       .rounded(7)
       .when(on, (el) => el.bg(t.selected))
       .when(!on, (el) => el.hover((s) => s.bg(t.hover)))
+      .when(Boolean(this.brand) && w.status === "blocked", (el) => el.child(div().absolute().left(0).top(7).bottom(7).w(2).bg(BRAND.accent)))
       .when(this.pressed === w.id && this.over !== w.id, (el) => el.opacity(0.5))
       .when(this.pressed !== null && this.over === w.id && this.pressed !== w.id, (el) => el.child(
         div().absolute().left(0).right(0).h(2).bg(t.accent)

@@ -1,9 +1,10 @@
 // Modified copy of the sheet-side mod shipped with Herdr (Apache License 2.0,
-// https://github.com/herdrdev/herdr). Changes by Michael Friedrich: mod name my-sheet-side.
+// https://github.com/herdrdev/herdr). Changes by Michael Friedrich: mod name my-sheet-side,
+// spaces tree with agents underneath (props tree, brand).
 import { View, div, image } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
 import { agents, checking, keys, layout, openOverlay, props, run, spaces, theme, updates, window } from "herdr";
-import { AgentList, groupedBySpace } from "./agents.js";
+import { AgentList, groupedBySpace, useBrand } from "./agents.js";
 import { SidebarMenu, formatShortcut, icon } from "./menus.js";
 import { SpaceList } from "./spaces.js";
 import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, sidebarMode, rememberWidth, toggleSidebar } from "./sidebar.js";
@@ -14,9 +15,14 @@ export default class SheetSide extends View {
     if (options?.menu) { this.menu = new SidebarMenu(options, cx); return; }
     this.part = options?.part ?? "spaces";
     const persist = !checking();
+    useBrand(Boolean(options?.brand));
     if (this.part === "spaces") {
       this.spaces = new SpaceList(cx, persist);
+      this.spaces.brand = Boolean(options?.brand);
+      this.spaces.only = options?.machines ?? null;
       this.scroll = ScrollHandle.new();
+      // tree: each space lists its agents underneath, instead of a separate Agents list.
+      if (options?.tree) this.agents = new AgentList(cx, persist);
     } else if (this.part === "agents") {
       this.agents = new AgentList(cx, persist);
     }
@@ -65,6 +71,14 @@ export default class SheetSide extends View {
       .when(needs > 0, el => el.child(div().text_color(t.blocked).child(`${needs} ${needs === 1 ? "needs" : "need"} you`)));
   }
 
+  // Tree mode: "Spaces · 2 need you", with the count on an orange-500 fill, never orange text.
+  spacesTitle(t) {
+    const needs = agents().filter(a => a.status === "blocked").length;
+    return h_flex().gap(6).items_center().child("Spaces")
+      .when(needs > 0, el => el.child(div().px(5).rounded(4).bg("#FC6D26").text_color("#18171D").font_semibold()
+        .child(`${needs} ${needs === 1 ? "needs" : "need"} you`)));
+  }
+
   heading(t, title) {
     return h_flex().h(30).flex_none().px(8).items_center().justify_between()
       .text_size(11.5).font_medium().text_color(t.dim).child(title);
@@ -102,8 +116,14 @@ export default class SheetSide extends View {
   }
 
   spaceList(t, narrow, mac, width) {
-    const searchRow = mac && !narrow && !window()?.fullscreen;
+    const remote = this.spaces.only === "remote";
+    const searchRow = mac && !narrow && !window()?.fullscreen && !remote;
     const allSpaces = spaces();
+    if (this.agents) {
+      const bySpace = this.agents.bySpace(t);
+      this.spaces.after = r => (bySpace.get(r.w.id) ?? []).map(row => div().flex_none().pl(16)
+        .child(div().border_l(1).border_color(t.border).pl(4).child(row)));
+    }
     const spaceRows = this.spaces.rows(t, narrow, allSpaces);
     const active = allSpaces.find(s => s.active)?.id;
     if (active !== this.revealed || this.spaces.activeAt !== this.revealedAt || this.narrow !== narrow) {
@@ -117,9 +137,11 @@ export default class SheetSide extends View {
         if (e.pressed_button !== "left") this.cancelSpaceDrag(cx);
       })
       .when(searchRow, el => el.child(h_flex().flex_none().px(8).child(this.search(t, mac, width))))
-      .child(this.heading(t, narrow ? "" : "Spaces").mt(1).mx(narrow ? 0 : 8)
+      .child(this.heading(t, narrow ? "" : remote ? "Remote" : this.agents ? this.spacesTitle(t) : "Spaces").mt(1).mx(narrow ? 0 : 8)
         .when(narrow, el => el.justify_center().px(0))
-        .child(this.button(t, "sheet-new-space", "plus", "New space", () => run("space.new"))))
+        .child(remote
+          ? this.button(t, "sheet-add-machine", "plus", "Add a machine", () => openOverlay({ mod: "machine-add", kind: "dialog", width: 560 }))
+          : this.button(t, "sheet-new-space", "plus", "New space", () => run("space.new"))))
       .child(v_flex().id("sheet-spaces").flex_1().min_h(0).px(narrow ? 0 : 8)
         .overflow_y_scrollbar().mode("hover").track_scroll(this.scroll)
         .on_size_change((_size, cx) => {

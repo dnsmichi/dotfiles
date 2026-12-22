@@ -1,3 +1,6 @@
+// Modified copy of the sheet-side mod shipped with Herdr (Apache License 2.0,
+// https://github.com/herdrdev/herdr). Changes by Michael Friedrich: GitLab brand
+// status colors, shared helper trees, and agent rows per space for the spaces tree.
 import { div, image, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { agents, terminals, panes, focused, spaces, hc, run, shared, setAgentOrder, window, layoutOptions } from "herdr";
@@ -6,6 +9,13 @@ const rank = { blocked: 4, done: 3, working: 2, idle: 1 };
 const urgency = status => rank[status] ?? 0;
 const sections = { blocked: "Needs you", done: "Done", working: "Working", idle: "Idle" };
 export const groupedBySpace = () => shared("agents.sort") === "grouped";
+
+// Optional GitLab brand status colors (Pajamas status colors, orange-500 for "Needs you").
+// Orange is only a fill, never text color, per the GitLab brand rules.
+let brand = null;
+export const BRAND = { blocked: "#FC6D26", onBlocked: "#18171D", working: "#FCA326", done: "#108548", idle: "#A2A1A6", accent: "#FC6D26" };
+export const useBrand = (on) => { brand = on ? BRAND : null; };
+const tint = (t, status) => brand?.[status] ?? t[status];
 
 // Keep the same title rules as the shipped Agents list.
 const clean = s => (s ?? "").replace(/^(?:\[ [!.] \] |[✋⏳]\uFE0F?(?=\s)|(?!(?:\p{Emoji}\uFE0F|[#*]\u20E3))[^\p{L}\p{N}\p{Ps}\p{Pi}\p{Emoji_Presentation}])+/u, "").trim();
@@ -57,14 +67,52 @@ function appIcon(program, size, t) {
     : image(program.icon).size(size).flex_none();
 }
 
-function mark(t, status, compact = false) {
+const statusIcon = (name, color, size = 16) => svg(`mods/my-sheet-side/icons/status_${name}.svg`).size(size).flex_none().text_color(color);
+
+// Brand marks: Pajamas status icons at 16px, and "Needs you" as an orange-500 pill with dark text.
+function brandMark(t, status, compact) {
+  if (status === "blocked") return h_flex().h(20).px(compact ? 3 : 7).gap(4).flex_none().items_center().rounded(5)
+    .bg(brand.blocked).text_color(brand.onBlocked).text_size(11.5).font_semibold()
+    .child(statusIcon("warning", brand.onBlocked, 14)).when(!compact, el => el.child("Needs you"));
+  const slot = h_flex().w(18).flex_none().items_center().justify_center();
+  if (status === "working") return slot.child(statusIcon("running", brand.working));
+  if (status === "done") return slot.child(statusIcon("success", brand.done)).tooltip("Finished");
+  // Idle is the normal state: no mark, so the states that matter stand out.
+  return slot;
+}
+
+export function mark(t, status, compact = false) {
+  if (brand) return brandMark(t, status, compact);
   if (status === "blocked") return h_flex().h(18).px(compact ? 4 : 6).flex_none().items_center().justify_center().rounded(5)
-    .bg(t.blocked + "26").text_color(t.blocked).text_size(10.5).font_semibold().child(compact ? "!" : "Needs you");
+    .bg(brand ? brand.blocked : t.blocked + "26").text_color(brand ? brand.onBlocked : t.blocked)
+    .text_size(10.5).font_semibold().child(compact ? "!" : "Needs you");
   const slot = h_flex().w(14).flex_none().items_center().justify_center();
-  if (status === "working") return slot.child(svg("mods/workspace-chrome/spinner.svg").size(12).text_color(t.working).spin(900));
+  if (status === "working") return slot.child(svg("mods/workspace-chrome/spinner.svg").size(12).text_color(tint(t, "working")).spin(900));
   const dot = div().size(7).rounded_full();
-  if (status === "idle") return slot.child(dot.border(1.5).border_color(t.idle ?? t.dim));
-  return status === "done" ? slot.child(dot.bg(t.done)) : slot;
+  if (status === "idle") return slot.child(dot.border(1.5).border_color(brand?.idle ?? t.idle ?? t.dim));
+  return status === "done" ? slot.child(dot.bg(tint(t, "done"))) : slot;
+}
+
+// Helper terminals (sub-agents) under each agent, as tree rows with their line marks.
+function helperTrees(all, list) {
+  const listed = new Map(list.map(a => [a.address, a.status]));
+  const families = new Map();
+  for (const k of all) {
+    if (!k.parent || k.state !== "live") continue;
+    if (!families.has(k.parent)) families.set(k.parent, []);
+    families.get(k.parent).push(k);
+  }
+  const tree = (parent, lead = []) => {
+    const members = families.get(parent) ?? [];
+    return members.flatMap((k, i) => {
+      const last = i === members.length - 1;
+      const status = listed.get(k.address) ?? (k.status === "error" ? "blocked" : k.status === "done" ? "idle" : k.status);
+      return [{ terminal: k, status, lines: [...lead, last ? "└" : "├"] }, ...tree(k.address, [...lead, last ? "" : "│"])];
+    });
+  };
+  const helpers = new Map(list.map(a => [a.address, tree(a.address)]));
+  const nested = new Set([...helpers.values()].flatMap(ks => ks.map(k => k.terminal.address)));
+  return { listed, helpers, nested };
 }
 
 // Agent address -> helpers folded (true) or shown (false), as the person last chose. Read fresh
@@ -245,6 +293,31 @@ export class AgentList {
       .child(mark(t, status, byPriority));
   }
 
+  // Agent rows per space, most urgent first, for the Spaces tree.
+  bySpace(t) {
+    const list = agents();
+    const { listed, helpers, nested } = helperTrees(terminals(), list);
+    const now = Date.now();
+    this.track(list, now);
+    const top = list.filter(a => a.pinned || !nested.has(a.address))
+      .sort((a, b) => urgency(b.status) - urgency(a.status) || this.changed[b.address].at - this.changed[a.address].at || b.seq - a.seq);
+    setAgentOrder(top.map(a => a.address));
+    const titles = labelsFor(top);
+    const shown = focused()?.agent;
+    const choices = helperChoices();
+    const out = new Map();
+    for (const a of top) {
+      const kids = helpers.get(a.address);
+      const forced = kids.some(k => k.status === "blocked");
+      const folded = (choices[a.address] ?? layoutOptions().helpers === "folded") && !forced;
+      const items = [this.row(t, a, titles.get(a.address), kids, now, false, folded, forced),
+        ...(folded ? [] : kids.map(k => this.subRow(t, a.address, k, shown, listed, false)))];
+      if (!out.has(a.space)) out.set(a.space, []);
+      out.get(a.space).push(...items);
+    }
+    return out;
+  }
+
   rows(t, rail) {
     const all = terminals();
     if (this.persist) this.restorePins(all);
@@ -257,23 +330,7 @@ export class AgentList {
       }
       return { ...agent, pinned: request.pinned };
     });
-    const listed = new Map(list.map(a => [a.address, a.status]));
-    const families = new Map();
-    for (const k of all) {
-      if (!k.parent || k.state !== "live") continue;
-      if (!families.has(k.parent)) families.set(k.parent, []);
-      families.get(k.parent).push(k);
-    }
-    const tree = (parent, lead = []) => {
-      const members = families.get(parent) ?? [];
-      return members.flatMap((k, i) => {
-        const last = i === members.length - 1;
-        const status = listed.get(k.address) ?? (k.status === "error" ? "blocked" : k.status === "done" ? "idle" : k.status);
-        return [{ terminal: k, status, lines: [...lead, last ? "└" : "├"] }, ...tree(k.address, [...lead, last ? "" : "│"])];
-      });
-    };
-    const helpers = new Map(list.map(a => [a.address, tree(a.address)]));
-    const nested = new Set([...helpers.values()].flatMap(ks => ks.map(k => k.terminal.address)));
+    const { listed, helpers, nested } = helperTrees(all, list);
     const status = a => [a.status, ...helpers.get(a.address).map(k => k.status === "done" ? "idle" : k.status)]
       .reduce((top, next) => urgency(next) > urgency(top) ? next : top, null);
     const now = Date.now();
