@@ -70,6 +70,10 @@ them file by file.
    `gitlab-org/gitlab-services/design.gitlab.com`, copied into the mod's
    `icons/` folder and drawn with `svg("mods/<name>/icons/<icon>.svg").size(14).text_color(...)`.
    Give icon buttons a `.tooltip()`. Skip SVGs that use a `<style>` block.
+   Required: every `icons/` folder has a `LICENSE.md` that lists each icon file,
+   links its source, and states the copyright and license (Pajamas icons:
+   `Copyright (c) 2011-present GitLab Inc.`, MIT, with the license text). Update
+   it whenever you add or remove an icon.
 6. GitLab data comes from `glab api` (REST or `graphql`), with the mise shim as
    fallback, because the app's PATH may not include mise:
    `exec("glab", args)`, then `exec(\`${home()}/.local/share/mise/shims/glab\`, args)`.
