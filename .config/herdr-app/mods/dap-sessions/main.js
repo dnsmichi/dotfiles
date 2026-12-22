@@ -1,4 +1,4 @@
-import { View, div } from "gpui-kit";
+import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { exec, theme, checking, home } from "herdr";
 
@@ -14,6 +14,8 @@ const STATE = {
   FINISHED: "done", STOPPED: "idle", FAILED: "error",
 };
 const ACTIVE = new Set(["blocked", "working"]);
+// "needs" (default): sessions waiting for you or failed. "active": also running ones. "all": everything.
+const VIEWS = { needs: new Set(["blocked", "error"]), active: ACTIVE, all: null };
 
 const ago = (iso) => {
   const s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
@@ -27,7 +29,8 @@ const flowName = (def) => def === "chat" ? "Agentic Chat" : (def ?? "flow").repl
 export default class DapSessions extends View {
   init(_props, cx) {
     this.sessions = [];
-    this.filter = localStorage.getItem("dap-sessions.filter") ?? "active";
+    this.filter = localStorage.getItem("dap-sessions.view") ?? "needs";
+    if (!(this.filter in VIEWS)) this.filter = "needs";
     this.goals = localStorage.getItem("dap-sessions.goals") === "1";
     this.error = null;
     this.loading = false;
@@ -79,10 +82,20 @@ export default class DapSessions extends View {
     return { blocked: t.blocked, working: t.working, done: t.done, error: t.blocked }[state] ?? t.dim;
   }
 
+  // Status marks at 16px in GitLab colors, the same as the tab bar and the spaces tree.
+  mark(state, t) {
+    const icon = (name, color) => svg(`mods/dap-sessions/icons/status_${name}.svg`).size(16).flex_none().text_color(color);
+    if (state === "working") return svg("mods/workspace-chrome/spinner.svg").size(16).flex_none().text_color("#FCA326").spin(900);
+    if (state === "blocked") return icon("warning", "#FC6D26");
+    if (state === "done") return icon("success", "#108548");
+    if (state === "error") return icon("failed", "#DD2B0E");
+    return icon("canceled", t.dim);
+  }
+
   row(s, t) {
     return h_flex().id(`dap-${s.id}`).gap(8).px(8).py(4).rounded(4).items_center()
       .hover((st) => st.bg(t.raised))
-      .child(div().size(8).rounded(4).bg(this.color(s.state, t)))
+      .child(this.mark(s.state, t))
       .child(
         v_flex().flex_1().overflow_hidden()
           .child(h_flex().gap(6)
@@ -107,15 +120,17 @@ export default class DapSessions extends View {
 
   render(cx) {
     const t = theme();
-    const list = this.filter === "active" ? this.sessions.filter((s) => ACTIVE.has(s.state)) : this.sessions;
+    const view = VIEWS[this.filter];
+    const list = view ? this.sessions.filter((s) => view.has(s.state)) : this.sessions;
     const waiting = this.sessions.filter((s) => s.state === "blocked").length;
     return v_flex().size_full().bg(t.surface).text_size(13)
       .child(
         h_flex().px(8).py(6).justify_between().items_center().border_b(1).border_color(t.border)
           .child(h_flex().gap(6)
             .child(div().font_semibold().text_color(t.foreground).child("GitLab Duo sessions"))
-            .when(waiting > 0, (el) => el.child(div().px(5).rounded(4).text_size(10.5).bg(t.blocked + "26").text_color(t.blocked).child(`${waiting} need you`))))
+            .when(waiting > 0, (el) => el.child(div().px(5).rounded(4).text_size(10.5).font_semibold().bg("#FC6D26").text_color("#18171D").child(`${waiting} need you`))))
           .child(h_flex().gap(2)
+            .child(this.toggle("f-needs", "Needs you", this.filter === "needs", (_e, cx) => this.setFilter("needs", cx), t))
             .child(this.toggle("f-active", "Active", this.filter === "active", (_e, cx) => this.setFilter("active", cx), t))
             .child(this.toggle("f-all", "All", this.filter === "all", (_e, cx) => this.setFilter("all", cx), t))
             .child(this.toggle("goals", "Goals", this.goals, (_e, cx) => this.toggleGoals(cx), t))
@@ -124,12 +139,12 @@ export default class DapSessions extends View {
       .child(
         v_flex().id("dap-list").flex_1().overflow_y_scrollbar().py(4).gap(2)
           .children(list.map((s) => this.row(s, t)))
-          .when(!this.loading && list.length === 0, (el) => el.child(div().p(8).text_color(t.dim).child("No sessions"))));
+          .when(!this.loading && list.length === 0, (el) => el.child(div().p(8).text_color(t.dim).child(this.filter === "needs" ? "Nothing needs you. Select All to see every session." : "No sessions"))));
   }
 
   setFilter(value, cx) {
     this.filter = value;
-    localStorage.setItem("dap-sessions.filter", value);
+    localStorage.setItem("dap-sessions.view", value);
     cx.notify();
   }
 

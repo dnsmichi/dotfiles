@@ -21,8 +21,24 @@ const SNOOZE_OPTIONS = [
     return d;
   }],
 ];
-const MR_QUERY = `{ currentUser { authoredMergeRequests(state: opened, first: 100, sort: UPDATED_DESC) {
-  count nodes { id iid title webUrl detailedMergeStatus conflicts project { fullPath } headPipeline { status path stages { nodes { name detailedStatus { icon } } } } } } } }`;
+const MR_FIELDS = `id iid title webUrl detailedMergeStatus conflicts project { fullPath }
+  headPipeline { status path stages { nodes { name detailedStatus { icon } } } }`;
+const MR_QUERY = `{ currentUser {
+  authoredMergeRequests(state: opened, first: 100, sort: UPDATED_DESC) { count nodes { ${MR_FIELDS} } }
+  reviewRequestedMergeRequests(state: opened, first: 50, sort: UPDATED_DESC) { nodes { ${MR_FIELDS} } } } }`;
+
+// Why an item needs you. Items without a reason show only in the All view.
+// Merge requests waiting for others (draft, approvals, running pipelines) do not need you.
+const MR_NEEDS = {
+  conflict: "conflicts", need_rebase: "needs rebase", requested_changes: "changes requested",
+  discussions_not_resolved: "open threads", mergeable: "ready to merge",
+};
+const DUE_SOON_MS = 7 * 86400e3;
+const issueReason = (i) => {
+  if (!i.due_date) return null;
+  const due = Date.parse(`${i.due_date}T23:59:59`);
+  return due < Date.now() ? "overdue" : due - Date.now() < DUE_SOON_MS ? "due soon" : null;
+};
 
 // Pajamas status icons (icons/, from design.gitlab.com) in GitLab's status colors.
 const COLOR = {
@@ -41,6 +57,7 @@ export default class GitLabInbox extends View {
     this.mrs = [];
     this.issues = [];
     this.tab = localStorage.getItem("gitlab-inbox.tab") ?? "mrs";
+    this.view = localStorage.getItem("gitlab-inbox.view") === "all" ? "all" : "needs";
     this.error = null;
     this.loading = false;
     this.snoozing = null; // id of the to-do item whose snooze options are open
@@ -83,6 +100,7 @@ export default class GitLabInbox extends View {
           title: `#${i.iid} ${i.title}`,
           detail: `${i.references?.full ?? ""}${i.milestone ? ` · ${i.milestone.title}` : ""}`,
           url: i.web_url,
+          reason: issueReason(i),
         }));
         this.todos = todos.currentUser.todos.nodes.map((t) => ({
           id: `todo-${t.id.split("/").pop()}`,
@@ -90,12 +108,18 @@ export default class GitLabInbox extends View {
           title: t.targetEntity?.title ?? t.body,
           detail: `${t.project?.fullPath ?? t.group?.fullPath ?? ""} · ${t.action}`,
           url: t.targetUrl,
+          reason: t.action.replace(/_/g, " "),
         }));
         const authored = mrs.currentUser.authoredMergeRequests;
         this.mrTotal = authored.count;
-        this.mrs = authored.nodes.map((m) => {
+        const review = new Set(mrs.currentUser.reviewRequestedMergeRequests.nodes.map((m) => m.id));
+        const seen = new Set();
+        this.mrs = [...mrs.currentUser.reviewRequestedMergeRequests.nodes, ...authored.nodes].filter((m) => !seen.has(m.id) && seen.add(m.id)).map((m) => {
           const status = (m.detailedMergeStatus ?? "").toLowerCase();
+          const reason = review.has(m.id) ? "review requested" : m.conflicts ? "conflicts"
+            : m.headPipeline?.status === "FAILED" ? "pipeline failed" : MR_NEEDS[status] ?? null;
           return {
+            reason,
             id: `mr-${m.id.split("/").pop()}`,
             title: `!${m.iid} ${m.title}`,
             detail: `${m.project.fullPath} · ${status}${m.conflicts ? " · conflicts" : ""}`,
@@ -196,7 +220,9 @@ export default class GitLabInbox extends View {
         v_flex().id(`${item.id}-preview`).flex_1().overflow_hidden().cursor_pointer()
           .on_click(() => openOverlay({ mod: "gitlab-preview", kind: "window", key: "gitlab-preview", width: 0.5, height: 0.8, props: { url: item.url } }))
           .child(div().truncate().text_color(item.blocked ? t.blocked : t.foreground).child(item.title))
-          .child(div().truncate().text_size(11).text_color(t.dim).child(item.detail)))
+          .child(h_flex().gap(4).overflow_hidden().text_size(11)
+            .when(!!item.reason, (el) => el.child(div().flex_none().text_color(t.foreground).child(item.reason)))
+            .child(div().truncate().text_color(t.dim).child(item.reason ? `· ${item.detail}` : item.detail))))
       .when(!!item.stages?.length, (el) => el.child(this.pipeline(item, t)))
       .when(!!item.todoId, (el) => el.children(this.todoButtons(item, t)))
       .when(this.snoozing !== item.id, (el) => el
@@ -237,11 +263,34 @@ export default class GitLabInbox extends View {
           cx.notify();
         })
         .child(svg(`mods/gitlab-inbox/icons/${icon}.svg`).size(14).text_color(this.tab === key ? t.foreground : t.muted))
-        .child(key === "mrs" && this.mrTotal > items.length ? `${items.length}/${this.mrTotal}` : `${items.length}`)));
+        .child(this.countLabel(key, items))));
+  }
+
+  // "Needs you": how many need you, of all. "All": what is listed, of the total.
+  countLabel(key, items) {
+    const total = key === "mrs" && this.mrTotal > items.length ? this.mrTotal : items.length;
+    const needs = items.filter((i) => i.reason).length;
+    if (this.view === "needs") return needs === total ? `${needs}` : `${needs}/${total}`;
+    return total > items.length ? `${items.length}/${total}` : `${items.length}`;
   }
 
   current() {
-    return { mrs: this.mrs, issues: this.issues, todos: this.todos }[this.tab] ?? this.mrs;
+    const items = { mrs: this.mrs, issues: this.issues, todos: this.todos }[this.tab] ?? this.mrs;
+    return this.view === "needs" ? items.filter((i) => i.reason) : items;
+  }
+
+  viewToggle(t) {
+    return h_flex().gap(2).children([["needs", "Needs you"], ["all", "All"]].map(([key, label]) =>
+      div().id(`view-${key}`).px(6).rounded(4).text_size(11).cursor_pointer()
+        .text_color(this.view === key ? t.foreground : t.muted)
+        .when(this.view === key, (el) => el.bg(t.hover))
+        .hover((s) => s.bg(t.hover))
+        .on_click((_e, cx) => {
+          this.view = key;
+          localStorage.setItem("gitlab-inbox.view", key);
+          cx.notify();
+        })
+        .child(label)));
   }
 
   render(cx) {
@@ -250,14 +299,16 @@ export default class GitLabInbox extends View {
       .child(
         h_flex().px(8).py(6).justify_between().items_center().border_b(1).border_color(t.border)
           .child(div().font_semibold().text_color(t.foreground).child("GitLab inbox"))
-          .child(this.loading
-            ? svg("mods/workspace-chrome/spinner.svg").size(14).text_color(t.muted).spin(900)
-            : this.iconButton("refresh", "retry", t.muted, t, "Refresh", (_e, cx) => this.refresh(cx))))
+          .child(h_flex().gap(6).items_center()
+            .child(this.viewToggle(t))
+            .child(this.loading
+              ? svg("mods/workspace-chrome/spinner.svg").size(14).text_color(t.muted).spin(900)
+              : this.iconButton("refresh", "retry", t.muted, t, "Refresh", (_e, cx) => this.refresh(cx)))))
       .child(this.tabs(t))
       .when(!!this.error, (el) => el.child(div().p(8).text_color(t.blocked).child(this.error)))
       .child(
         v_flex().id("list").flex_1().overflow_y_scrollbar().py(4).gap(2)
           .children(this.current().map((i) => this.row(i, t)))
-          .when(!this.loading && this.current().length === 0, (el) => el.child(div().p(8).text_color(t.dim).child("Nothing here"))));
+          .when(!this.loading && this.current().length === 0, (el) => el.child(div().p(8).text_color(t.dim).child(this.view === "needs" ? "Nothing needs you here. Select All to see everything." : "Nothing here"))));
   }
 }
