@@ -1,8 +1,5 @@
 {
   "hooks": {
-    "UserPromptSubmit": [
-      { "hooks": [{ "type": "command", "command": "~/.local/bin/my-herdr-tab-mr-name 2>/dev/null || true", "timeout": 10 }] }
-    ],
     "SessionStart": [
       { "hooks": [{ "type": "command", "command": "~/.local/bin/my-herdr-resume save 2>/dev/null || true" }] }
     ],

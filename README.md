@@ -610,7 +610,8 @@ Scripts for Claude Code hooks live in [.local/bin](.local/bin), linked into
 1. `my-herdr-tab-mr-name` renames the current tab to `Review <iid>` or `MR <iid>` when a
    prompt references a merge request. Port of the
    [herdr auto rename hook](https://gitlab.com/jessieay/jessieay/-/snippets/6073662)
-   by Jessie Young.
+   by Jessie Young. Not hooked up by default, because the renames were distracting. To
+   use it, add a `UserPromptSubmit` hook that runs it to the plugin's `hooks.json`.
 1. `my-herdr-resume` resumes Claude Code sessions after a reboot, because Herdr brings
    terminals back as a shell. In testing.
 
