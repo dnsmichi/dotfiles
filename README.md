@@ -626,8 +626,11 @@ Scripts for Claude Code hooks live in [.local/bin](.local/bin), linked into
    [herdr auto rename hook](https://gitlab.com/jessieay/jessieay/-/snippets/6073662)
    by Jessie Young. Not hooked up by default, because the renames were distracting. To
    use it, add a `UserPromptSubmit` hook that runs it to the plugin's `hooks.json`.
-1. `my-herdr-resume` resumes Claude Code sessions after a reboot, because Herdr brings
-   terminals back as a shell. In testing.
+1. `my-herdr-resume` brings Claude Code sessions back after a reboot. Claude Code does
+   not report a resume command yet ([anthropics/claude-code#112408](https://github.com/anthropics/claude-code/issues/112408)),
+   so the hooks report `claude --resume <session>` with
+   [OSC 7577](https://www.superlogical.com/rex/docs/build/program-resume), and herdr-core
+   runs it when it recovers the terminal. Quitting Claude Code clears it.
 
 The hooks come from the `herdr-hooks` Claude Code plugin in
 [claude-plugins/herdr-hooks](claude-plugins/herdr-hooks), so `~/.claude/settings.json`
@@ -641,7 +644,8 @@ claude plugin install herdr-hooks@dotfiles --scope user
 Claude Code loads the plugin from the repository folder, so edits apply in the next
 session, or after `/reload-plugins`, without reinstalling.
 
-After a reboot, run `my-herdr-resume restore`.
+If a terminal still comes back as a shell, `my-herdr-resume restore` types the resume
+command into it.
 
 #### Starship
 

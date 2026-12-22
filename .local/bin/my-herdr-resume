@@ -1,20 +1,63 @@
 #!/usr/bin/env bash
 # Resume Claude Code sessions in Herdr after a reboot.
 #
-# Herdr brings lost terminals back as a shell in their last folder, with the
-# same address, but never runs the agent again. This script remembers which
-# Claude Code session ran in which terminal, and types the resume command
-# into terminals that are back at a shell.
+# herdr-core brings a lost terminal back with the resume command its program
+# reported with OSC 7577 (Program Resume Protocol,
+# https://www.superlogical.com/rex/docs/build/program-resume), or as a shell.
+# Claude Code does not report one yet (anthropics/claude-code#112408), so the
+# hooks report `claude --resume <session>` for it. Claude Code captures hook
+# output and hooks have no controlling terminal, so the report goes to the tty
+# of the parent claude process, with that process's pid.
 #
-#   my-herdr-resume save      Claude Code SessionStart hook (reads hook JSON on stdin)
-#   my-herdr-resume forget    Claude Code SessionEnd hook (you quit, so stay quit)
-#   my-herdr-resume restore   Run once after a reboot
+# The script also remembers each session in a file, as a fallback for
+# terminals that come back as a shell: `restore` types the resume command there.
 #
-# Requires: jq, hc (herdr-core)
+#   my-herdr-resume save      SessionStart and UserPromptSubmit hook (hook JSON on stdin)
+#   my-herdr-resume forget    SessionEnd hook (you quit, so stay quit)
+#   my-herdr-resume restore   Fallback after a reboot, for terminals back at a shell
+#
+# Requires: jq, hc (herdr-core), shasum or sha256sum, base64
 
 set -euo pipefail
 
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/my-herdr-resume"
+
+# The claude process this hook runs under: its pid and tty, or nothing.
+claude_process() {
+  local pid=$PPID comm tty
+  for _ in 1 2 3 4 5; do
+    [ -n "$pid" ] && [ "$pid" -gt 1 ] || return 1
+    comm=$(ps -o comm= -p "$pid" 2>/dev/null) || return 1
+    if [ "$(basename "$comm")" = claude ]; then
+      tty=$(ps -o tty= -p "$pid" | tr -d ' ')
+      [ -n "$tty" ] && [ "$tty" != "??" ] && [ -w "/dev/$tty" ] || return 1
+      echo "$pid /dev/$tty"
+      return 0
+    fi
+    pid=$(ps -o ppid= -p "$pid" | tr -d ' ')
+  done
+  return 1
+}
+
+b64() { printf '%s' "$1" | base64 | tr -d '\n'; }
+
+# OSC 7577 report: "argv" with the words, or "clear". printf is a bash builtin,
+# so the token does not show up in the process list.
+report() {
+  [ -n "${OSC7577_TOKEN:-}" ] || return 0
+  local proc pid tty body mac word words=()
+  proc=$(claude_process) || return 0
+  read -r pid tty <<<"$proc"
+  if [ "$1" = clear ]; then
+    body="pid=$pid:time=$(date +%s):clear=1"
+  else
+    shift
+    for word in "$@"; do words+=("$(b64 "$word")"); done
+    body="pid=$pid:time=$(date +%s):cwd=$(b64 "$CWD"):argv=$(IFS=,; echo "${words[*]}")"
+  fi
+  mac=$(printf '%s:%s' "$body" "$OSC7577_TOKEN" | { sha256sum 2>/dev/null || shasum -a 256; } | cut -c1-64)
+  printf '\033]7577;%s:mac=%s\033\\' "$body" "$mac" >"$tty"
+}
 
 case "${1:-}" in
   save)
@@ -23,6 +66,16 @@ case "${1:-}" in
     session=$(jq -r '.session_id // empty' <<<"$input")
     cwd=$(jq -r '.cwd // empty' <<<"$input")
     [ -n "$session" ] && [ -n "$cwd" ] || exit 0
+    CWD=$cwd
+    # A session without messages can't be resumed: report plain claude until the
+    # first prompt, unless the session was resumed itself.
+    event=$(jq -r '.hook_event_name // empty' <<<"$input")
+    source=$(jq -r '.source // empty' <<<"$input")
+    if [ "$event" = SessionStart ] && [ "$source" != resume ]; then
+      report argv claude || true
+    else
+      report argv claude --resume "$session" || true
+    fi
     mkdir -p "$STATE_DIR"
     printf 'cd %q && claude --resume %q\n' "$cwd" "$session" >"$STATE_DIR/$HC_TERMINAL_ID"
     ;;
@@ -31,7 +84,10 @@ case "${1:-}" in
     # Only on a deliberate exit. A reboot must not delete the record.
     reason=$(jq -r '.reason // empty')
     case "$reason" in
-      prompt_input_exit | logout) rm -f "$STATE_DIR/$HC_TERMINAL_ID" ;;
+      prompt_input_exit | logout)
+        rm -f "$STATE_DIR/$HC_TERMINAL_ID"
+        report clear || true
+        ;;
     esac
     ;;
   restore)
