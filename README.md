@@ -601,7 +601,9 @@ them, like the icons, until it is tested whether Herdr loads them through symlin
    or question, and where it runs. Agent notifications stay open until dismissed,
    looked at, or the agent continues, with at most 3 at once.
 1. `gitlab-inbox`: merge requests, issues, and to-do items from `glab api` in tabs,
-   with actions to open an item or ask GitLab Duo CLI or Claude Code about it in a new
+   grouped by what you do next (review, fix, respond, merge). Each merge request
+   shows one pipeline icon, and resting the pointer on it shows the stages and jobs.
+   It has actions to open an item or ask GitLab Duo CLI or Claude Code about it in a new
    tab. Agents start in the project's local clone under `~/dev/work/<project path>`
    when it exists. It opens on the items that need you, with a filter to show all.
 1. `dap-sessions`: the GitLab Duo sessions panel. It lists Agent Platform sessions from `glab api graphql`, with
