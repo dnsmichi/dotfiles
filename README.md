@@ -648,8 +648,13 @@ claude plugin install herdr-hooks@dotfiles --scope user
 Claude Code loads the plugin from the repository folder, so edits apply in the next
 session, or after `/reload-plugins`, without reinstalling.
 
-If a terminal still comes back as a shell, `my-herdr-resume restore` types the resume
-command into it.
+Only sessions that ran the hook report a resume command: a session started before
+the hook was installed or changed needs `/reload-plugins` or a restart first. After
+the first reboot with the hook, Claude Code and Codex tabs came back on their own
+(Codex reports its own resume command), and older sessions came back as a shell.
+For those, `my-herdr-resume restore` types `cd <folder> && claude --resume <id>` into
+each terminal that is back at a shell and has a saved session. It does not check
+whether a session is already open in another terminal, so close duplicates.
 
 #### Starship
 
