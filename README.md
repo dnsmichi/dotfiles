@@ -601,6 +601,8 @@ them, like the icons, until it is tested whether Herdr loads them through symlin
 | `my-stack-tabs` | Labeled tabs for a layout stack. | Replaces Herdr's built-in strip, which shows numbers. |
 | `my-main.json` | One layout for agents, GitLab work, and files. | Clone of the `main` layout: spaces, files, and Git as tabs on the left; the status strip, GitLab inbox, and GitLab Duo sessions on the right. |
 
+![The gitlab-preview window with a merge request: pipeline stages, comment threads, and close, refresh, and open-in-browser buttons, next to the GitLab inbox and the GitLab Duo sessions panel](docs/images/herdr-gitlab-preview.png)
+
 Each mod's `icons/` folder has a `LICENSE.md` with the source, copyright, and license
 of its icons.
 
