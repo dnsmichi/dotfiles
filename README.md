@@ -626,11 +626,14 @@ Scripts for Claude Code hooks live in [.local/bin](.local/bin), linked into
    [herdr auto rename hook](https://gitlab.com/jessieay/jessieay/-/snippets/6073662)
    by Jessie Young. Not hooked up by default, because the renames were distracting. To
    use it, add a `UserPromptSubmit` hook that runs it to the plugin's `hooks.json`.
-1. `my-herdr-resume` brings Claude Code sessions back after a reboot. Claude Code does
-   not report a resume command yet ([anthropics/claude-code#112408](https://github.com/anthropics/claude-code/issues/112408)),
-   so the hooks report `claude --resume <session>` with
+1. `my-herdr-resume` brings Claude Code and GitLab Duo CLI sessions back after a
+   reboot. Neither reports a resume command yet
+   ([anthropics/claude-code#112408](https://github.com/anthropics/claude-code/issues/112408),
+   [gitlab-lsp#4022](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/work_items/4022)),
+   so the hooks report `claude --resume <session>` or
+   `glab duo cli --existing-session-id <session>` with
    [OSC 7577](https://www.superlogical.com/rex/docs/build/program-resume), and herdr-core
-   runs it when it recovers the terminal. Quitting Claude Code clears it.
+   runs it when it recovers the terminal. Quitting the agent clears it.
 
 The hooks come from the `herdr-hooks` Claude Code plugin in
 [claude-plugins/herdr-hooks](claude-plugins/herdr-hooks), so `~/.claude/settings.json`
@@ -644,11 +647,16 @@ claude plugin install herdr-hooks@dotfiles --scope user
 Claude Code loads the plugin from the repository folder, so edits apply in the next
 session, or after `/reload-plugins`, without reinstalling.
 
+GitLab Duo CLI reads its hooks from `~/.gitlab/duo/hooks.json`, which `setup.sh` links
+to [.gitlab/duo/hooks.json](.gitlab/duo/hooks.json). Duo CLI has no prompt hook, so
+the `SessionStart` hook reports the resume command right away. Duo CLI creates the
+session on start, and an empty session resumes fine.
+
 Only sessions that ran the hook report a resume command: a session started before
 the hook was installed or changed needs `/reload-plugins` or a restart first. After
 the first reboot with the hook, Claude Code and Codex tabs came back on their own
 (Codex reports its own resume command), and older sessions came back as a shell.
-For those, `my-herdr-resume restore` types `cd <folder> && claude --resume <id>` into
+For those, `my-herdr-resume restore` types the saved `cd <folder> && <resume command>` into
 each terminal that is back at a shell and has a saved session. It does not check
 whether a session is already open in another terminal, so close duplicates.
 

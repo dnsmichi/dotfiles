@@ -183,6 +183,7 @@ main() {
     .zprofile
     .zshrc
     .gitconfig
+    .gitlab/duo/hooks.json
     .ssh/config
     .ssh/config.local
     .ssh/allowed_signers
