@@ -4,6 +4,7 @@ The icons in this folder are unchanged copies of [GitLab Pajamas icons](https://
 
 | File | Source |
 | --- | --- |
+| `external-link.svg` | [`external-link.svg`](https://gitlab.com/gitlab-org/gitlab-services/design.gitlab.com/-/blob/main/packages/gitlab-svgs/sprite_icons/external-link.svg) |
 | `status_canceled.svg` | [`status_canceled.svg`](https://gitlab.com/gitlab-org/gitlab-services/design.gitlab.com/-/blob/main/packages/gitlab-svgs/sprite_icons/status_canceled.svg) |
 | `status_failed.svg` | [`status_failed.svg`](https://gitlab.com/gitlab-org/gitlab-services/design.gitlab.com/-/blob/main/packages/gitlab-svgs/sprite_icons/status_failed.svg) |
 | `status_success.svg` | [`status_success.svg`](https://gitlab.com/gitlab-org/gitlab-services/design.gitlab.com/-/blob/main/packages/gitlab-svgs/sprite_icons/status_success.svg) |

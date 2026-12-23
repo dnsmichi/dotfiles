@@ -124,10 +124,11 @@ export default class DapSessions extends View {
           .child(div().truncate().text_size(11).text_color(t.dim).child([s.source, s.project, s.updated].filter(Boolean).join(" · ")))
           .when(this.goals && !!s.goal, (el) => el.child(div().truncate().text_size(11).text_color(t.muted).child(s.goal.replace(/\s+/g, " ")))))
       .child(
-        div().id(`dap-${s.id}-open`).px(6).rounded(4).text_size(11).text_color(t.muted)
+        div().id(`dap-${s.id}-open`).size(22).flex_none().rounded(4).flex().items_center().justify_center().cursor_pointer()
           .hover((st) => st.bg(t.hover))
+          .tooltip("Open in browser")
           .on_click(() => exec("open", [s.url]))
-          .child("Open"));
+          .child(svg("mods/dap-sessions/icons/external-link.svg").size(14).text_color(t.muted)));
   }
 
   toggle(id, label, on, onClick, t) {
