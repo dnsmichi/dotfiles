@@ -605,7 +605,8 @@ them, like the icons, until it is tested whether Herdr loads them through symlin
    tab. Agents start in the project's local clone under `~/dev/work/<project path>`
    when it exists. It opens on the items that need you, with a filter to show all.
 1. `dap-sessions`: the GitLab Duo sessions panel. It lists Agent Platform sessions from `glab api graphql`, with
-   their status, a count of sessions waiting for input, and a link to each session.
+   their agent name, status, and where they started (Duo CLI, web chat, a trigger, or
+   another flow), a count of sessions waiting for input, and a link to each session.
    It opens on the sessions that need you. Session goals stay hidden until you toggle
    them, because they show work content.
 1. `my-stack-tabs`: labeled tabs for a layout stack, because Herdr's built-in strip
