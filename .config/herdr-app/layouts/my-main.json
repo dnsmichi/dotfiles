@@ -471,21 +471,6 @@
           }
         },
         {
-          "id": "software-factory",
-          "type": "block",
-          "size": {
-            "weight": 2
-          },
-          "min": 100,
-          "content": {
-            "mod": "gitlab-software-factory",
-            "props": {
-              "group": "gitlab-da",
-              "label": "built-with-sf"
-            }
-          }
-        },
-        {
           "id": "right",
           "type": "column",
           "children": [

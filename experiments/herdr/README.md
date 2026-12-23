@@ -40,3 +40,13 @@ Findings so far:
 
 Not tested yet: a build of !4587 running inside Herdr. That needs the
 gitlab-lsp toolchain (Bun 1.4.4 through mise) and a worktree of its `osc-7501` branch.
+
+## GitLab Software Factory panel
+
+[gitlab-software-factory](gitlab-software-factory) is a proof of concept for the right
+panel of `my-main`: open work items with the `built-with-sf` label in `gitlab-da`, with
+their stage from Triage to Ship, the steps done, and the Duo sessions that wait for you.
+GitLab computes the factory progress in the browser, so the mod ports its stage and step
+rules, and selects work items by label because the `inFactory` field can only be read
+for one work item per request. Not in the layout. To try it, copy the folder to
+`~/.config/herdr-app/mods/` and add a block with `"mod": "gitlab-software-factory"`.
