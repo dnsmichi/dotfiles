@@ -17,6 +17,10 @@ them file by file.
    and wins over this skill when they disagree. Search it for the API you need
    (`rg -n "openOverlay|panes\(\)|link_handlers" ~/.config/herdr-app/AGENTS.md`),
    and look up signatures in a mod's `gpui-kit.d.ts`.
+1. Read `hc --skill` for what herdr-core can do: terminals that stay alive,
+   `run`, `send`, `wait`, `read`, templates, and `ls --json` fields such as
+   `agent` and `status`. Mods reach it through `exec("hc", [...])`.
+   `herdr-app --skill` covers changing what the window shows.
 2. Check how a shipped mod solves the same problem before writing new code:
    `rg -n "<api>" ~/.config/herdr-app/mods/*/*.js`.
 3. Never edit shipped mods or layouts. Herdr replaces them on every start.
@@ -80,6 +84,34 @@ them file by file.
    Prefer one GraphQL query over many REST calls.
 7. Hide content that can be confidential by default (session goals, work item
    text) behind a toggle, and use a demo account for screenshots.
+
+## GitLab features
+
+Mods that show or act on GitLab data need two tools:
+
+1. The [GitLab MCP server](https://docs.gitlab.com/user/model_context_protocol/mcp_server/),
+   to look up projects, work items, merge requests, pipelines, and Duo sessions
+   while you design the mod.
+2. The `glab` CLI, signed in with `glab auth status`. The mod itself calls
+   `glab api`, so test each query with `glab api graphql -f query='...'` before
+   you put it in `main.js`.
+
+Before you build on a GitLab API, check that it exists and behaves the way you
+expect:
+
+1. Search the [GitLab documentation](https://docs.gitlab.com/) and the
+   [GraphQL API reference](https://docs.gitlab.com/api/graphql/reference/) for
+   the fields, mutations, and endpoints you need.
+2. Search the source code in the [gitlab-org](https://gitlab.com/gitlab-org)
+   group, because the docs can lag behind or leave out a field: GraphQL types
+   and mutations in `gitlab-org/gitlab` (`app/graphql/`, `ee/app/graphql/`),
+   REST endpoints in `lib/api/` and `ee/lib/api/`, and GitLab Duo CLI in
+   `gitlab-org/editor-extensions/gitlab-lsp`. Use local clones under
+   `~/dev/work/gitlab-org/` when they exist (`git pull` first), or search with
+   the GitLab MCP server.
+3. Note whether a field or endpoint is behind a feature flag, experimental, or
+   internal (for example, REST endpoints meant for the Duo Workflow service),
+   and say so in your reply.
 
 ## Debug a mod that does nothing
 
