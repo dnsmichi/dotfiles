@@ -4,6 +4,12 @@ The icons in this folder are unchanged copies of [GitLab Pajamas icons](https://
 
 | File | Source |
 | --- | --- |
+| `close.svg` | [`close.svg`](https://gitlab.com/gitlab-org/gitlab-services/design.gitlab.com/-/blob/main/packages/gitlab-svgs/sprite_icons/close.svg) |
+| `external-link.svg` | [`external-link.svg`](https://gitlab.com/gitlab-org/gitlab-services/design.gitlab.com/-/blob/main/packages/gitlab-svgs/sprite_icons/external-link.svg) |
+| `issues.svg` | [`issues.svg`](https://gitlab.com/gitlab-org/gitlab-services/design.gitlab.com/-/blob/main/packages/gitlab-svgs/sprite_icons/issues.svg) |
+| `merge-request.svg` | [`merge-request.svg`](https://gitlab.com/gitlab-org/gitlab-services/design.gitlab.com/-/blob/main/packages/gitlab-svgs/sprite_icons/merge-request.svg) |
+| `retry.svg` | [`retry.svg`](https://gitlab.com/gitlab-org/gitlab-services/design.gitlab.com/-/blob/main/packages/gitlab-svgs/sprite_icons/retry.svg) |
+| `tanuki-ai.svg` | [`tanuki-ai.svg`](https://gitlab.com/gitlab-org/gitlab-services/design.gitlab.com/-/blob/main/packages/gitlab-svgs/sprite_icons/tanuki-ai.svg) |
 | `status_canceled.svg` | [`status_canceled.svg`](https://gitlab.com/gitlab-org/gitlab-services/design.gitlab.com/-/blob/main/packages/gitlab-svgs/sprite_icons/status_canceled.svg) |
 | `status_created.svg` | [`status_created.svg`](https://gitlab.com/gitlab-org/gitlab-services/design.gitlab.com/-/blob/main/packages/gitlab-svgs/sprite_icons/status_created.svg) |
 | `status_failed.svg` | [`status_failed.svg`](https://gitlab.com/gitlab-org/gitlab-services/design.gitlab.com/-/blob/main/packages/gitlab-svgs/sprite_icons/status_failed.svg) |

@@ -2,5 +2,5 @@
   "place": "none",
   "title": "GitLab preview",
   "focusable": true,
-  "link_handlers": [{ "kind": "url", "pattern": "^https://gitlab\\.com/.+/-/(merge_requests|issues|work_items|pipelines|jobs)/\\d+" }]
+  "link_handlers": [{ "kind": "url", "pattern": "^https://gitlab\\.com/.+/-/(merge_requests|issues|work_items|pipelines|jobs|automate/agent-sessions)/\\d+" }]
 }
