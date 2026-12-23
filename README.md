@@ -585,6 +585,79 @@ CLI reports it as `gitlab-duo` once [gitlab-lsp!4587](https://gitlab.com/gitlab-
 ships. To check what a terminal reports, run `hc ls` and `hc get <terminal>`.
 `herdr-app --skill` and `hc --skill` print manuals for coding agents.
 
+##### Mods and layout
+
+Personal mods and the layout live in [.config/herdr-app/mods](.config/herdr-app/mods)
+and [.config/herdr-app/layouts](.config/herdr-app/layouts). `setup.sh` copies
+them, like the icons, until it is tested whether Herdr loads them through symlinks:
+
+| Name | Why | How |
+| --- | --- | --- |
+| `my-sheet-side` | Find spaces and their agents by project folder. | Clone of the shipped `sheet-side` sidebar. Groups spaces by their folder below `~/dev/work/`, lists each space's agents with GitLab status icons, and has foldable and pinnable groups. Local and remote machines get their own panels. Stays under Herdr's [Apache License 2.0](https://github.com/herdrdev/herdr); the changed files say what changed. |
+| `my-sheet-tabs`, `my-sheet-pane` | See agent status at a glance in tabs and pane headers. | Clones of the shipped tab bar and pane header with 16px status icons in GitLab colors. The pane header keeps its split, zoom, and close actions visible. |
+| `my-status-strip` | Machine load and running work in one line. | CPU, RAM, and disk use from the shipped `machine-stats` mod, and counts of Git worktrees, Docker containers, and agents. |
+| `my-toast` | Know which agent finished or needs you, and why. | Notifications with the agent's task or question and where it runs. Agent notifications stay open until dismissed, looked at, or the agent continues, with at most 3 at once. |
+| `gitlab-inbox` | Work on merge requests, issues, and to-do items without leaving Herdr. | Tabs from `glab api`, grouped by what you do next (review, fix, respond, merge). One pipeline icon per merge request shows stages and jobs on hover. Actions open an item or ask GitLab Duo CLI or Claude Code about it in a new tab, in the project's local clone under `~/dev/work/<project path>` when it exists. Opens on the items that need you, with a filter to show all. |
+| `gitlab-preview` | Read a merge request, issue, pipeline, job, or GitLab Duo session without a browser. | A native window laid out like the GitLab page: state, description, comment threads with indented replies, and a sidebar with people, labels, and details. Opens from GitLab links in terminals. Esc or the close button closes it; HTML comments stay hidden, and text is selectable. |
+| `dap-sessions` | See which GitLab Duo Agent Platform sessions wait for you. | The GitLab Duo sessions panel from `glab api graphql`: agent name, status, where each session started (Duo CLI, web chat, a trigger, or another flow), a count of sessions waiting for input, and a link to each. Opens on the sessions that need you. Session goals stay hidden until you toggle them, because they show work content. |
+| `auto-changes` | Review what an agent changes while it works. | Opens the tab's diff pane (Herdr's `git-diff`) when an agent starts changing files, once per working stretch. Draws nothing; placed as a 0px block in the layout. |
+| `my-stack-tabs` | Labeled tabs for a layout stack. | Replaces Herdr's built-in strip, which shows numbers. |
+| `my-main.json` | One layout for agents, GitLab work, and files. | Clone of the `main` layout: spaces, files, and Git as tabs on the left; the status strip, GitLab inbox, and GitLab Duo sessions on the right. |
+
+Example: a merge request opened from a terminal link in the `gitlab-preview` window, with the GitLab inbox and the GitLab Duo sessions panel on the right.
+
+![The gitlab-preview window with a merge request: pipeline stages, comment threads, and close, refresh, and open-in-browser buttons, next to the GitLab inbox and the GitLab Duo sessions panel](docs/images/herdr-gitlab-preview.png)
+
+Each mod's `icons/` folder has a `LICENSE.md` with the source, copyright, and license
+of its icons.
+
+Edit a mod in the repository, rerun `setup.sh`, and run `herdr-app check <mod folder>`.
+Herdr writes `gpui-kit.d.ts` and `jsconfig.json` into each mod folder; they stay untracked.
+
+##### Scripts
+
+Scripts for agent hooks live in [.local/bin](.local/bin), linked into
+`~/.local/bin`, so they stay outside the folder Herdr owns:
+
+| Name | Why | How |
+| --- | --- | --- |
+| `my-herdr-tab-mr-name` | Name tabs after the merge request you work on. | Renames the current tab to `Review <iid>` or `MR <iid>` when a prompt references a merge request. Port of the [herdr auto rename hook](https://gitlab.com/jessieay/jessieay/-/snippets/6073662) by Jessie Young. Not hooked up by default, because the renames were distracting; to use it, add a `UserPromptSubmit` hook that runs it to the plugin's `hooks.json`. |
+| `my-herdr-resume` | Bring Claude Code and GitLab Duo CLI sessions back after a reboot. | Neither reports a resume command yet ([anthropics/claude-code#112408](https://github.com/anthropics/claude-code/issues/112408), [gitlab-lsp#4022](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/work_items/4022)), so the hooks report `claude --resume <session>` or `glab duo cli --existing-session-id <session>` with [OSC 7577](https://www.superlogical.com/rex/docs/build/program-resume), and herdr-core runs it when it recovers the terminal. Quitting the agent clears it. |
+| `my-herdr-review-split` | Review a change with editor, diff, and terminal in one tab. | Arranges the tab with Herdr's `file-editor` and `git-diff` side by side on top and the terminal below. The Files and Git panels reuse these panes instead of splitting new ones. |
+
+##### Hooks
+
+Agent hooks call the scripts above, so Herdr knows how to resume each session:
+
+| Name | Why | How |
+| --- | --- | --- |
+| Claude Code `SessionStart`, `UserPromptSubmit` | Report the resume command of the current session. | Runs `my-herdr-resume save`. Comes from the `herdr-hooks` plugin below, so `~/.claude/settings.json` stays a local file. |
+| Claude Code `SessionEnd` | Quitting the agent does not bring it back after a reboot. | Runs `my-herdr-resume forget`. |
+| GitLab Duo CLI `SessionStart` | Report the resume command right away, because Duo CLI has no prompt hook. | Runs `my-herdr-resume save` from `~/.gitlab/duo/hooks.json`, which `setup.sh` links to [.gitlab/duo/hooks.json](.gitlab/duo/hooks.json). Duo CLI creates the session on start, and an empty session resumes fine. |
+| GitLab Duo CLI `SessionEnd` | Quitting the agent does not bring it back after a reboot. | Runs `my-herdr-resume forget`. |
+
+##### Plugins
+
+| Name | Why | How |
+| --- | --- | --- |
+| `herdr-hooks` | Keep the Claude Code hooks tracked, without tracking `~/.claude/settings.json`. | Claude Code plugin in [claude-plugins/herdr-hooks](claude-plugins/herdr-hooks), listed in the local marketplace [.claude-plugin/marketplace.json](.claude-plugin/marketplace.json). Claude Code loads it from the repository folder, so edits apply in the next session, or after `/reload-plugins`, without reinstalling. |
+
+Install it once from the local marketplace in this repository:
+
+```shell
+claude plugin marketplace add ~/dev/work/dotfiles
+claude plugin install herdr-hooks@dotfiles --scope user
+```
+
+Only sessions that ran the hook report a resume command: a session started before
+the hook was installed or changed needs `/reload-plugins` or a restart first. After
+the first reboot with the hook, Claude Code and Codex tabs came back on their own
+(Codex reports its own resume command), and older sessions came back as a shell.
+For those, `my-herdr-resume restore` types the saved `cd <folder> && <resume command>` into
+each terminal that is back at a shell and has a saved session. When that session is
+already open in another terminal, it prints a warning with the resume command in the
+shell instead, so you can run it there if you want a second copy.
+
 #### Starship
 
 Starship's configuration lives in [.config/starship.toml](.config/starship.toml).
@@ -664,6 +737,7 @@ for Claude Code, Codex, and GitLab Duo.
 | Skill | Purpose |
 |-------|---------|
 | [correctness-guard](skills/correctness-guard/SKILL.md) | Fact-first, uncertainty-aware answers for evidence-sensitive tasks |
+| [herdr-mods](skills/herdr-mods/SKILL.md) | Create, debug, and maintain the Herdr mods and layouts tracked in this repository |
 | [screenshot-redaction](skills/screenshot-redaction/SKILL.md) | Cover personal data in screenshots with solid ImageMagick boxes before sharing |
 | [tone-of-voice](skills/tone-of-voice/SKILL.md) | Michael's writing voice for posts, talks, and documentation |
 | [worktree-cleanup](skills/worktree-cleanup/SKILL.md) | Remove worktrees whose merge requests are merged or closed, with their Docker Compose containers and networks, and list the ones to keep |

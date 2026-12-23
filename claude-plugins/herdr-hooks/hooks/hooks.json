@@ -1,0 +1,13 @@
+{
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [{ "type": "command", "command": "~/.local/bin/my-herdr-resume save 2>/dev/null || true" }] }
+    ],
+    "UserPromptSubmit": [
+      { "hooks": [{ "type": "command", "command": "~/.local/bin/my-herdr-resume save 2>/dev/null || true", "timeout": 5 }] }
+    ],
+    "SessionEnd": [
+      { "hooks": [{ "type": "command", "command": "~/.local/bin/my-herdr-resume forget 2>/dev/null || true" }] }
+    ]
+  }
+}

@@ -35,7 +35,7 @@ git_prune() {
   local current_branch
   current_branch="$(git branch --show-current)" || return
 
-  git for-each-ref --merged --format='%(refname:short)' refs/heads | while IFS= read -r branch; do
+  git for-each-ref --merged=HEAD --format='%(refname:short)' refs/heads | while IFS= read -r branch; do
     [[ -z "$branch" || "$branch" == "$current_branch" || "$branch" == "main" || "$branch" == "master" ]] && continue
     git branch "$delete_flag" "$branch"
   done

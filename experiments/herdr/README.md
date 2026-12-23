@@ -12,21 +12,9 @@ that still has its default number to `Review <iid>` or `MR <iid>` when the promp
 references a GitLab merge request.
 
 The script targets the Herdr TUI: it calls the `herdr` CLI and reads
-`HERDR_PANE_ID`. [herdr-app-tab-mr-name.sh](herdr-app-tab-mr-name.sh) ports it
-to the Herdr desktop app. It keeps the merge request detection, finds the tab
-that holds `HC_TERMINAL_ID` in `herdr-app ls`, and renames it with
-`herdr-app do tab.rename --id <tab> --name <name>` when the tab still has its
-position number as its name.
-
-Open points before using it:
-
-1. Test the port as a `UserPromptSubmit` hook in Claude Code inside Herdr. A
-   manual run with `echo '{"prompt":"please review !123"}' | ./herdr-app-tab-mr-name.sh`
-   renamed the tab to `Review 123`.
-1. Session titles should also describe issues and work items, including
-   confidential ones. Tab titles stay local, but they show up in screen shares
-   and screenshots, so confidential items need a title that does not reveal
-   their content.
+`HERDR_PANE_ID`. The desktop app port moved to
+[.local/bin/my-herdr-tab-mr-name](../../.local/bin/my-herdr-tab-mr-name), see the
+[Herdr section](../../README.md#herdr).
 
 ## GitLab Duo CLI agent status
 
@@ -52,3 +40,13 @@ Findings so far:
 
 Not tested yet: a build of !4587 running inside Herdr. That needs the
 gitlab-lsp toolchain (Bun 1.4.4 through mise) and a worktree of its `osc-7501` branch.
+
+## GitLab Software Factory panel
+
+[gitlab-software-factory](gitlab-software-factory) is a proof of concept for the right
+panel of `my-main`: open work items with the `built-with-sf` label in `gitlab-da`, with
+their stage from Triage to Ship, the steps done, and the Duo sessions that wait for you.
+GitLab computes the factory progress in the browser, so the mod ports its stage and step
+rules, and selects work items by label because the `inFactory` field can only be read
+for one work item per request. Not in the layout. To try it, copy the folder to
+`~/.config/herdr-app/mods/` and add a block with `"mod": "gitlab-software-factory"`.

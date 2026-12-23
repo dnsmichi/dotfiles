@@ -1,0 +1,152 @@
+#!/usr/bin/env bash
+# Resume Claude Code and GitLab Duo CLI sessions in Herdr after a reboot.
+#
+# herdr-core brings a lost terminal back with the resume command its program
+# reported with OSC 7577 (Program Resume Protocol,
+# https://www.superlogical.com/rex/docs/build/program-resume), or as a shell.
+# Claude Code does not report one yet (anthropics/claude-code#112408), so the
+# hooks report `claude --resume <session>` for it. GitLab Duo CLI does not
+# either (gitlab-org/editor-extensions/gitlab-lsp#4022), so its hooks report
+# `glab duo cli --existing-session-id <session>`. Both capture hook output and
+# hooks have no controlling terminal, so the report goes to the tty of the
+# parent agent process, with that process's pid.
+#
+# The script also remembers each session in a file, as a fallback for
+# terminals that come back as a shell: `restore` types the resume command there.
+#
+#   my-herdr-resume save      SessionStart hook, and UserPromptSubmit in Claude Code (hook JSON on stdin)
+#   my-herdr-resume forget    SessionEnd hook (you quit, so stay quit)
+#   my-herdr-resume restore   Fallback after a reboot, for terminals back at a shell.
+#                             Skips a session that is already open, and prints
+#                             the resume command in that terminal instead.
+#
+# Requires: jq, hc (herdr-core), shasum or sha256sum, base64
+
+set -euo pipefail
+
+STATE_DIR="${MY_HERDR_RESUME_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/my-herdr-resume}"
+
+# The agent process this hook runs under: its name, pid and tty, or nothing.
+# Duo CLI runs as a `duo` binary that glab downloads.
+agent_process() {
+  local pid=$PPID comm name tty
+  for _ in 1 2 3 4 5; do
+    [ -n "$pid" ] && [ "$pid" -gt 1 ] || return 1
+    comm=$(ps -o comm= -p "$pid" 2>/dev/null) || return 1
+    name=$(basename "$comm")
+    if [ "$name" = claude ] || [ "$name" = duo ]; then
+      tty=$(ps -o tty= -p "$pid" | tr -d ' ')
+      [ -n "$tty" ] && [ "$tty" != "??" ] && [ -w "/dev/$tty" ] || return 1
+      echo "$name $pid /dev/$tty"
+      return 0
+    fi
+    pid=$(ps -o ppid= -p "$pid" | tr -d ' ')
+  done
+  return 1
+}
+
+AGENT='' AGENT_PID='' AGENT_TTY=''
+find_agent() {
+  local proc
+  proc=$(agent_process) || return 0
+  read -r AGENT AGENT_PID AGENT_TTY <<<"$proc"
+}
+
+b64() { printf '%s' "$1" | base64 | tr -d '\n'; }
+
+# OSC 7577 report: "argv" with the words, or "clear". printf is a bash builtin,
+# so the token does not show up in the process list.
+report() {
+  [ -n "${OSC7577_TOKEN:-}" ] || return 0
+  local pid=$AGENT_PID tty=$AGENT_TTY body mac word words=()
+  [ -n "$AGENT" ] || return 0
+  if [ "$1" = clear ]; then
+    body="pid=$pid:time=$(date +%s):clear=1"
+  else
+    shift
+    for word in "$@"; do words+=("$(b64 "$word")"); done
+    body="pid=$pid:time=$(date +%s):cwd=$(b64 "$CWD"):argv=$(IFS=,; echo "${words[*]}")"
+  fi
+  mac=$(printf '%s:%s' "$body" "$OSC7577_TOKEN" | { sha256sum 2>/dev/null || shasum -a 256; } | cut -c1-64)
+  printf '\033]7577;%s:mac=%s\033\\' "$body" "$mac" >"$tty"
+}
+
+case "${1:-}" in
+  save)
+    [ -n "${HC_TERMINAL_ID:-}" ] || exit 0
+    input=$(cat)
+    session=$(jq -r '.session_id // empty' <<<"$input")
+    cwd=$(jq -r '.cwd // empty' <<<"$input")
+    [ -n "$session" ] && [ -n "$cwd" ] || exit 0
+    CWD=$cwd
+    find_agent
+    event=$(jq -r '.hook_event_name // empty' <<<"$input")
+    source=$(jq -r '.source // empty' <<<"$input")
+    if [ "$AGENT" = duo ]; then
+      # Duo CLI creates the session on start and has no prompt hook, so report
+      # it right away. An empty session resumes fine.
+      resume=(glab duo cli --existing-session-id "$session")
+      report argv "${resume[@]}" || true
+    elif [ "$event" = SessionStart ] && [ "$source" != resume ]; then
+      # A Claude Code session without messages can't be resumed: report plain
+      # claude until the first prompt, unless the session was resumed itself.
+      resume=(claude --resume "$session")
+      report argv claude || true
+    else
+      resume=(claude --resume "$session")
+      report argv "${resume[@]}" || true
+    fi
+    mkdir -p "$STATE_DIR"
+    printf -v command '%q ' "${resume[@]}"
+    printf 'cd %q && %s\n' "$cwd" "${command% }" >"$STATE_DIR/$HC_TERMINAL_ID"
+    ;;
+  forget)
+    [ -n "${HC_TERMINAL_ID:-}" ] || exit 0
+    # Only on a deliberate exit. A reboot must not delete the record.
+    reason=$(jq -r '.reason // empty')
+    case "$reason" in
+      prompt_input_exit | logout)
+        rm -f "$STATE_DIR/$HC_TERMINAL_ID"
+        find_agent
+        report clear || true
+        ;;
+    esac
+    ;;
+  restore)
+    [ -d "$STATE_DIR" ] || exit 0
+    terminals=$(hc ls --json)
+    shells=$(jq -r '.terminals[] | select(.agent == "zsh" or .agent == "bash") | .address' <<<"$terminals")
+    agents=$(jq -r '.terminals[] | select(.agent != "zsh" and .agent != "bash") | .address' <<<"$terminals")
+    # Sessions already open, as "session terminal" lines. The session id is the
+    # last word of the saved command.
+    open=''
+    for file in "$STATE_DIR"/*; do
+      [ -f "$file" ] || continue
+      terminal=$(basename "$file")
+      grep -qx "$terminal" <<<"$agents" || continue
+      open+="$(awk '{ print $NF }' "$file") $terminal"$'\n'
+    done
+    for file in "$STATE_DIR"/*; do
+      [ -f "$file" ] || continue
+      terminal=$(basename "$file")
+      grep -qx "$terminal" <<<"$shells" || continue
+      command=$(cat "$file")
+      session=$(awk '{ print $NF }' "$file")
+      other=$(awk -v s="$session" '$1 == s { print $2; exit }' <<<"$open")
+      if [ -n "$other" ]; then
+        warning="my-herdr-resume: session $session is already open in $other. To resume it here anyway, run: $command"
+        echo "Skipping $terminal: $warning" >&2
+        quote="'" escaped="'\\''"
+        hc send "$terminal" "echo '${warning//$quote/$escaped}'" >/dev/null
+        continue
+      fi
+      echo "Resuming in $terminal: $command"
+      hc send "$terminal" "$command" >/dev/null
+      open+="$session $terminal"$'\n'
+    done
+    ;;
+  *)
+    echo "Usage: my-herdr-resume save|forget|restore" >&2
+    exit 1
+    ;;
+esac

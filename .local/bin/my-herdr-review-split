@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Arrange a Herdr tab for review: editor and diff side by side on top, the
+# terminal below with more height. Uses Herdr's own file-editor and git-diff
+# mods. The Files panel (file-explorer) and the Git panel (git-panel) reuse
+# these panes instead of splitting new ones beside the terminal.
+#
+#   my-herdr-review-split            the tab of the terminal this runs in
+#   my-herdr-review-split <tab-id>   another tab (herdr-app ls)
+#
+# Requires: jq, herdr-app
+
+set -euo pipefail
+
+do_() { herdr-app do "$1" "$2"; }
+
+tab="${1:-}"
+if [ -z "$tab" ]; then
+  [ -n "${HC_TERMINAL_ID:-}" ] || { echo "Run inside Herdr, or pass a tab ID" >&2; exit 1; }
+  tab=$(herdr-app ls | jq -r --arg t "$HC_TERMINAL_ID" \
+    'first(.spaces[].tabs[] | select(any(.terminals[]; .terminal == $t)) | .id) // empty')
+fi
+[ -n "$tab" ] || { echo "Tab not found" >&2; exit 1; }
+
+terminal=$(herdr-app ls | jq -r --arg tab "$tab" \
+  'first(.spaces[].tabs[] | select(.id == $tab) | .terminals[0].pane) // empty')
+[ -n "$terminal" ] || { echo "No terminal in tab $tab" >&2; exit 1; }
+
+# Herdr splits only right or down: put the editor below, then swap it up.
+editor=$(do_ pane.split "$(jq -nc --arg p "$terminal" --arg tab "$tab" \
+  '{pane: $p, direction: "down", mod: "file-editor", props: {tab: $tab}}')" | jq -r .pane)
+do_ pane.swap "$(jq -nc --arg p "$terminal" --arg t "$editor" '{pane: $p, target: $t}')" >/dev/null
+do_ pane.split "$(jq -nc --arg p "$editor" --arg tab "$tab" \
+  '{pane: $p, direction: "right", mod: "git-diff", props: {tab: $tab}}')" >/dev/null
+
+# Give the terminal more height. This only works when the tab is on screen.
+do_ pane.resize "$(jq -nc --arg p "$terminal" '{pane: $p, direction: "up", px: 160}')" >/dev/null || true
+do_ pane.focus "$(jq -nc --arg p "$terminal" '{pane: $p}')" >/dev/null || true
