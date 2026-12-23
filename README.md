@@ -657,8 +657,9 @@ the hook was installed or changed needs `/reload-plugins` or a restart first. Af
 the first reboot with the hook, Claude Code and Codex tabs came back on their own
 (Codex reports its own resume command), and older sessions came back as a shell.
 For those, `my-herdr-resume restore` types the saved `cd <folder> && <resume command>` into
-each terminal that is back at a shell and has a saved session. It does not check
-whether a session is already open in another terminal, so close duplicates.
+each terminal that is back at a shell and has a saved session. When that session is
+already open in another terminal, it prints a warning with the resume command in the
+shell instead, so you can run it there if you want a second copy.
 
 #### Starship
 
