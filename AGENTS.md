@@ -74,8 +74,14 @@ work at GitLab and is hosted at `dnsmichi/dotfiles`.
 - Personal Herdr mods and layouts live in `.config/herdr-app/mods/` and
   `.config/herdr-app/layouts/`, and `setup.sh` copies them file by file. Track
   only the source files, not the `gpui-kit.d.ts` and `jsconfig.json` that Herdr
-  writes. Never track shipped mods or layouts, or `layouts/.state/`. Run
-  `herdr-app check <mod folder>` and `herdr-app status` after a change.
+  writes. Never track shipped mods or layouts, or `layouts/.state/`. For mod and
+  layout work, load the `skills/herdr-mods` skill: it holds the workflow,
+  checks, and pitfalls, and improves itself after each session. Keep mod
+  details there, not here.
+- Before committing a mod, compare the live folder with the repository copy
+  (`diff -rq ~/.config/herdr-app/mods/<name> .config/herdr-app/mods/<name>`).
+  Changes from earlier sessions can sit in the live folder only: name any
+  change this session did not make in the commit message and in your reply.
 - Scripts that Claude Code hooks call live in `.local/bin/` with a `my-herdr-`
   prefix, not in `~/.config/herdr-app/`, which Herdr owns. The `my-` prefix
   avoids clashes with commands Herdr may ship in `~/.local/bin`.
