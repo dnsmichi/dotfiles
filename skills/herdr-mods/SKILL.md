@@ -42,16 +42,30 @@ them file by file.
    ```
    `check` runs `init()` and renders once; guard helpers, timers, and network
    calls with `if (checking()) return;`. `status` shows runtime and layout errors
-   with stack traces.
+   with stack traces. Both talk to the running app, so run them outside an
+   agent sandbox: `check` can hang inside one.
 4. Copy the source files to this repository: `main.js`, other `.js` files,
    `mod.json`, and `icons/`. Never copy `gpui-kit.d.ts` or `jsconfig.json`
-   (Herdr writes them), shipped mods, or `layouts/.state/`. Check with
-   `cmp` that the repository copy matches the live file, because `setup.sh`
-   refuses to replace a differing copy.
+   (Herdr writes them), shipped mods, or `layouts/.state/`:
+   ```shell
+   rsync -a --exclude gpui-kit.d.ts --exclude jsconfig.json \
+     ~/.config/herdr-app/mods/<name>/ .config/herdr-app/mods/<name>/
+   ```
+   Check with `diff -rq` that the repository copy matches the live files,
+   because `setup.sh` refuses to replace a differing copy.
 5. Update the Herdr section of `README.md` when a mod or layout is added,
    renamed, or changes what it does.
 6. Ask the user to check the result in the app. You cannot see the screen, so
    say what you verified (`check`, `status`, API calls) and what you did not.
+7. When the user confirms the change works, improve this skill. Look back at
+   what cost time: an error message you had to decode, an API that behaved
+   differently than documented, a fix the user asked for that a convention
+   would have prevented. List each finding in one line, and ask the user which
+   ones to add to this file. Add only what applies to future mods, not to this
+   one change: a pitfall to "Known pitfalls", a rule to "Conventions", or a step
+   to this workflow, including a better version of this step. Search this file
+   first, and update an existing entry instead of adding a duplicate. Keep each
+   entry short, and commit the skill change with the mod change.
 
 ## Conventions
 
@@ -151,4 +165,25 @@ expect:
 7. Herdr does not load icons through symlinks; this repository copies them.
 8. Mods cannot use HTML, CSS, or a web view. Render Markdown with
    `TextView.markdown(id, text).raw_html(false)`, and open URLs with
-   `cx.open_url(url)`.
+   `cx.open_url(url)`. `raw_html(false)` shows HTML comments as literal text,
+   so strip `<!-- ... -->` from GitLab Markdown first, outside fenced code
+   blocks.
+9. A `kind: "window"` overlay has no frame and no close button, and Esc goes
+   to the mod. Draw a close button that calls `closeOverlay(props().overlay)`,
+   and close on Esc: create `cx.focus_handle()` in `init()`, call `.focus()`
+   on it, and add `.track_focus(handle).on_key_down(...)` to the root. Both
+   must be in the first render too, such as the loading state: when a later
+   render fails, Herdr keeps showing the last frame that worked.
+10. To close a stuck window, press `ctrl-shift-l` twice: a layout switch closes
+    all windows. `ctrl-alt-shift-escape` also works, but it sets the layout and
+    `keys.json` aside.
+11. "Conversion from string failed: invalid utf-8" drops the whole render: a
+    string holds half a character (a lone UTF-16 surrogate). Clean API data
+    with `toWellFormed()`, and never cut text by UTF-16 index (`name[0]`,
+    `slice()` in the middle of an emoji); use `Array.from(text)`.
+12. A try/catch around `render()` with a fallback view (error text and a close
+    button) catches JavaScript errors, but probably not native errors that
+    happen after `render()` returns. Pitfall 9 covers those.
+13. Only `TextView` text is selectable; plain `div` text is not. For titles and
+    values, use `TextView.html(id, escapedText).selectable(true)`. A selection
+    cannot span two views.
