@@ -45,6 +45,10 @@ const COLOR = {
   success: "#108548", failed: "#dd2b0e", running: "#1f75cb",
   pending: "#c17d10", warning: "#c17d10", preparing: "#737278",
 };
+// Local clones mirror GitLab paths: ~/dev/work/<namespace>/<project>.
+const CLONES_DIR = "dev/work";
+const PROMPT = (url) => `Look at ${url} and summarize what needs my attention.`;
+
 const ICONS = new Set(["success", "failed", "running", "pending", "canceled", "skipped", "manual", "created", "warning", "preparing", "scheduled"]);
 const statusIcon = (name) => {
   const key = (name ?? "").replace(/^status_/, "");
@@ -100,6 +104,7 @@ export default class GitLabInbox extends View {
           title: `#${i.iid} ${i.title}`,
           detail: `${i.references?.full ?? ""}${i.milestone ? ` · ${i.milestone.title}` : ""}`,
           url: i.web_url,
+          project: i.references?.full?.split("#")[0] ?? null,
           reason: issueReason(i),
         }));
         this.todos = todos.currentUser.todos.nodes.map((t) => ({
@@ -108,6 +113,7 @@ export default class GitLabInbox extends View {
           title: t.targetEntity?.title ?? t.body,
           detail: `${t.project?.fullPath ?? t.group?.fullPath ?? ""} · ${t.action}`,
           url: t.targetUrl,
+          project: t.project?.fullPath ?? null,
           reason: t.action.replace(/_/g, " "),
         }));
         const authored = mrs.currentUser.authoredMergeRequests;
@@ -124,6 +130,7 @@ export default class GitLabInbox extends View {
             title: `!${m.iid} ${m.title}`,
             detail: `${m.project.fullPath} · ${status}${m.conflicts ? " · conflicts" : ""}`,
             url: m.webUrl,
+            project: m.project.fullPath,
             pipelineUrl: m.headPipeline?.path ? m.webUrl.match(/^https?:\/\/[^/]+/)[0] + m.headPipeline.path : null,
             stages: (m.headPipeline?.stages?.nodes ?? []).map((st) => ({ name: st.name, icon: statusIcon(st.detailedStatus?.icon) })),
             blocked: m.conflicts,
@@ -160,29 +167,54 @@ export default class GitLabInbox extends View {
   // command line (Herdr's `task` arrives as an unknown command), so wait until it reports idle
   // (OSC 7501) and send the prompt with hc.
   async startDuo(item, cx) {
-    const r = await exec(`${home()}/.local/bin/herdr-app`, ["do", "tab.new", JSON.stringify({
-      name: item.title.slice(0, 24), argv: ["glab", "duo", "cli"] })]);
-    const terminal = JSON.parse(r.stdout || "{}").terminal;
-    if (!terminal) throw new Error((r.stderr || "Could not start GitLab Duo CLI").trim());
+    const terminal = await this.newTab(item, { argv: ["glab", "duo", "cli"] }, "GitLab Duo CLI");
     for (let i = 0; i < 60; i++) {
       const ls = JSON.parse((await hc(["ls", "--json"])).stdout || "{}");
       const t = ls.terminals?.find((x) => x.address === terminal);
       if (!t || t.state !== "live") return;
       if (t.agent === "gitlab-duo" && t.status === "idle") {
-        await hc(["send", terminal, `Look at ${item.url} and summarize what needs my attention.`]);
+        await hc(["send", terminal, PROMPT(item.url)]);
         return;
       }
       await cx.sleep(1000);
     }
   }
 
-  // A Pajamas icon (icons/, from design.gitlab.com) as a button with a tooltip.
+  // Claude Code takes its first prompt as `task`, so it needs no waiting.
+  async startClaude(item) {
+    await this.newTab(item, { argv: ["claude"], task: `${PROMPT(item.url)} Use glab to read it.` }, "Claude Code");
+  }
+
+  // A new tab in the project's local clone when there is one, else in the home folder.
+  async newTab(item, args, program) {
+    const clone = item.project ? `${home()}/${CLONES_DIR}/${item.project}` : null;
+    const folder = clone && (await exec("test", ["-d", clone])).code === 0 ? clone : undefined;
+    const r = await exec(`${home()}/.local/bin/herdr-app`, ["do", "tab.new", JSON.stringify({
+      name: item.title.slice(0, 24), folder, ...args })]);
+    const terminal = JSON.parse(r.stdout || "{}").terminal;
+    if (!terminal) throw new Error((r.stderr || `Could not start ${program}`).trim());
+    return terminal;
+  }
+
+  runAgent(start) {
+    return (_e, cx) => cx.spawn(async (cx) => {
+      try {
+        await start(cx);
+      } catch (e) {
+        this.error = String(e.message ?? e);
+        cx.notify();
+      }
+    });
+  }
+
+  // A Pajamas icon (icons/, from design.gitlab.com), or a path such as Herdr's shipped
+  // icons/claude.svg, as a button with a tooltip.
   iconButton(id, icon, color, t, tooltip, onClick) {
     return div().id(id).size(22).flex_none().rounded(4).flex().items_center().justify_center().cursor_pointer()
       .hover((s) => s.bg(t.hover))
       .tooltip(tooltip)
       .on_click(onClick)
-      .child(svg(`mods/gitlab-inbox/icons/${icon}.svg`).size(14).text_color(color));
+      .child(svg(icon.includes("/") ? icon : `mods/gitlab-inbox/icons/${icon}.svg`).size(14).text_color(color));
   }
 
   button(id, label, color, t, tooltip, onClick) {
@@ -229,14 +261,11 @@ export default class GitLabInbox extends View {
         .child(this.iconButton(`${item.id}-open`, "external-link", t.muted, t, "Open in browser",
           () => exec("open", [item.url])))
         .child(this.iconButton(`${item.id}-agent`, "tanuki-ai", t.accent, t, "New tab with GitLab Duo CLI: summarize what needs my attention",
-          (_e, cx) => cx.spawn(async (cx) => {
-            try {
-              await this.startDuo(item, cx);
-            } catch (e) {
-              this.error = String(e.message ?? e);
-              cx.notify();
-            }
-          }))));
+          this.runAgent((cx) => this.startDuo(item, cx))))
+        // Herdr's shipped program icon, not a copy in this mod: LobeHub icons (MIT), see
+        // ~/.config/herdr-app/icons/LICENSES.md. The Claude mark is Anthropic's trademark.
+        .child(this.iconButton(`${item.id}-claude`, "icons/claude.svg", "#D97757", t, "New tab with Claude Code: summarize what needs my attention",
+          this.runAgent(() => this.startClaude(item)))));
   }
 
   // Like the mini pipeline graph in GitLab: one status icon per stage.
